@@ -8,6 +8,12 @@
 
 import type { DialogActor, DialogChatMessage, DialogUser, FoundryPort } from './foundry.js';
 
+// Constants
+
+/** A GM command: `!npc` alone or followed by whitespace, in any case. */
+const GM_COMMAND = /^\s*!npc(\s|$)/i;
+const NO_BRIDGE_WARNING = 'NPC dialog: this client does not hold the MCP bridge';
+
 // Types
 
 /** Send one bridge message to the backend. */
@@ -63,6 +69,17 @@ export class DialogFeed {
       text: this.port.plainText(msg.content ?? ''),
       targeted,
     });
+  }
+
+  /**
+   * `chatMessage`: a GM's `!npc` line goes to the backend and is never posted
+   * (returns false, which stops Foundry posting it). Any other line is left alone.
+   */
+  onChatInput(_log: unknown, message: string): false | undefined {
+    if (!this.port.localUser()?.isGM || !GM_COMMAND.test(message ?? '')) return undefined;
+    if (this.isBridged()) this.emit('dialog-gm', { text: message.trim() });
+    else this.port.notify('warn', NO_BRIDGE_WARNING, { permanent: false });
+    return false;
   }
 
   private isBridgedGm(): boolean {
