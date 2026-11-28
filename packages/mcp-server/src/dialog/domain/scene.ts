@@ -56,6 +56,10 @@ export interface Relationship {
 
 export interface VoicedNpc {
   readonly key: NpcKey;
+  /** The NPC's full name, as players see it. */
+  readonly name: string;
+  /** Other ways players name it: a short name, a role. */
+  readonly aliases: readonly string[];
   readonly appearance: string;
   readonly personality: string;
   readonly voice: string;
@@ -116,6 +120,8 @@ function text(value: unknown): string {
 function toVoicedNpc(key: NpcKey, raw: any): VoicedNpc {
   return {
     key,
+    name: text(raw?.name) || key,
+    aliases: strings(raw?.aliases),
     appearance: text(raw?.appearance),
     personality: text(raw?.personality),
     voice: text(raw?.voice),
