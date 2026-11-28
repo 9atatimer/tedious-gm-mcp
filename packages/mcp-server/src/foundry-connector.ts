@@ -419,7 +419,12 @@ export class FoundryConnector {
     this.typedRoutes.set(type, handler);
   }
 
-  private async handleMessage(message: any, fromRegisteredSocket = true): Promise<void> {
+  /**
+   * `fromRegisteredSocket` is required: only the registered Foundry WebSocket may
+   * drive a typed route. A WebRTC peer is accepted from any offer that passes the
+   * origin check, so it never counts as registered.
+   */
+  private async handleMessage(message: any, fromRegisteredSocket: boolean): Promise<void> {
     if (message.type === 'mcp-response' && message.id) {
       const pending = this.pendingQueries.get(message.id);
       if (pending) {
@@ -482,7 +487,7 @@ export class FoundryConnector {
       this.webrtcPeer = new WebRTCPeer({
         config: this.config.webrtc,
         logger: this.logger,
-        onMessage: this.handleMessage.bind(this),
+        onMessage: (message: any) => this.handleMessage(message, false),
       });
 
       // Handle offer and get answer
@@ -546,7 +551,7 @@ export class FoundryConnector {
       this.webrtcPeer = new WebRTCPeer({
         config: this.config.webrtc,
         logger: this.logger,
-        onMessage: this.handleMessage.bind(this),
+        onMessage: (message: any) => this.handleMessage(message, false),
       });
 
       // Handle offer and get answer
