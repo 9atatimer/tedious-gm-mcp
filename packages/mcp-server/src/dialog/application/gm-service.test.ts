@@ -10,7 +10,13 @@ import {
   FixedPackage,
 } from '../testing/fakes.js';
 import { type DialogDeps, handlePlayerLine } from './dialog-service.js';
-import { gmAugmentedSource, handleGmLine, noticeNames, tickAmbient } from './gm-service.js';
+import {
+  gmAugmentedSource,
+  gmSnapshot,
+  handleGmLine,
+  noticeNames,
+  tickAmbient,
+} from './gm-service.js';
 
 const pkg = parseScenePackage({
   scene: 'The Test Inn',
@@ -223,5 +229,18 @@ describe('noticeNames', () => {
       names.npc('ghost'),
       names.character('zed'),
     ]).toEqual(['Hesk', 'Ann', 'ghost', 'zed']);
+  });
+});
+
+describe('gmSnapshot', () => {
+  it('Given a line spoken and an NPC silenced, When the GM console asks, Then the view shows both by name', async () => {
+    model.answer(reply('Hi.'));
+    await handlePlayerLine({ character: 'ann', text: 'Tobin, hi', targeted: [] }, deps);
+    await handleGmLine('!npc silence cook', deps);
+    const view = await gmSnapshot(deps);
+    expect(view.npcs).toContainEqual({ key: 'cook', name: 'Hesk', state: 'silenced' });
+    expect(view.dispositions).toContainEqual(
+      expect.objectContaining({ npc: 'Tobin', character: 'Ann' })
+    );
   });
 });
