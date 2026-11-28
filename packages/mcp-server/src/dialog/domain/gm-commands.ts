@@ -24,7 +24,7 @@ import { normalise } from './text-match.js';
 
 export type GmCommand =
   | { readonly kind: 'silence' | 'unsilence' | 'take-back' | 'release'; readonly npc: NpcKey }
-  | { readonly kind: 'overrule' | 'start' | 'stop' }
+  | { readonly kind: 'overrule' | 'start' | 'stop' | 'status' }
   | { readonly kind: 'unlock' | 'relock'; readonly character: CharacterKey; readonly fact: FactId }
   | {
       readonly kind: 'allow-repeat';
@@ -137,6 +137,8 @@ export function parseGmCommand(
       return { kind: 'start' };
     case 'stop':
       return { kind: 'stop' };
+    case 'status':
+      return { kind: 'status' };
     case 'unlock':
       return pcOr(a, character => factOr(b, fact => ({ kind: 'unlock', character, fact })));
     case 'relock':
@@ -166,7 +168,7 @@ export function parseGmCommand(
       );
     default:
       return error(
-        `unknown command "${verb}"; try silence, unsilence, takeback, release, overrule, unlock, relock, allow, fact, tell, start, stop`
+        `unknown command "${verb}"; try silence, unsilence, takeback, release, overrule, unlock, relock, allow, fact, tell, start, stop, status`
       );
   }
 }
@@ -215,6 +217,7 @@ export function applyGmCommand<S extends GmControlledState>(state: S, cmd: GmCom
     case 'stop':
       return { ...state, running: false };
     case 'overrule':
+    case 'status':
       return state;
   }
 }

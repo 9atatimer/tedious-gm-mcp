@@ -4,9 +4,15 @@
  */
 
 import { nextAmbient } from '../domain/ambient.js';
+import { dispositionLabel } from '../domain/prompt.js';
 import { applyGmCommand, parseGmCommand, withAdditions } from '../domain/gm-commands.js';
 import type { ScenePackage } from '../domain/scene.js';
-import type { DialogStateStore, ScenePackageSource } from '../ports.js';
+import type {
+  DialogState,
+  DialogStateStore,
+  PlayerCharacters,
+  ScenePackageSource,
+} from '../ports.js';
 import type { DialogDeps } from './dialog-service.js';
 
 /** The scene package with the GM's additions from the current state. */
@@ -20,6 +26,31 @@ export function gmAugmentedSource(
   };
 }
 
+/** What the GM can read at any time: NPC states, dispositions and unlocks. */
+function statusText(state: DialogState, pkg: ScenePackage, characters: PlayerCharacters): string {
+  const npcName = (key: string) => pkg.voicedNpcs.find(n => n.key === key)?.name ?? key;
+  const pcName = (key: string) => characters.get(key)?.name ?? key;
+  const states = [...state.npcStates]
+    .filter(([, s]) => s !== 'speaking')
+    .map(([npc, s]) => `${npcName(npc)}: ${s}`);
+  const dispositions = [...state.dispositions].map(([pair, d]) => {
+    const [npc = '', pc = ''] = pair.split('|');
+    return `${npcName(npc)} -> ${pcName(pc)}: ${dispositionLabel(d)} (${d})`;
+  });
+  const unlocks = [...state.checks.unlocks].map(k => {
+    const [pc = '', fact = ''] = k.split('\u0000');
+    return `${pcName(pc)}: ${fact}`;
+  });
+  const part = (title: string, items: string[]) =>
+    `${title}: ${items.length > 0 ? items.join('; ') : 'none'}`;
+  return [
+    state.running ? 'scene running' : 'scene stopped',
+    part('NPCs held', states),
+    part('dispositions', dispositions),
+    part('unlocked', unlocks),
+  ].join(' | ');
+}
+
 /** Apply a GM chat line. False when it is not an `!npc` command. */
 export async function handleGmLine(
   text: string,
@@ -29,6 +60,13 @@ export async function handleGmLine(
   if (!cmd) return false;
   if (cmd.kind === 'error') {
     await deps.table.notifyGm({ kind: 'gm-command', message: cmd.message });
+    return true;
+  }
+  if (cmd.kind === 'status') {
+    await deps.table.notifyGm({
+      kind: 'gm-command',
+      message: statusText(deps.state.get(), await deps.source.load(), deps.characters),
+    });
     return true;
   }
   if (cmd.kind === 'overrule') {
