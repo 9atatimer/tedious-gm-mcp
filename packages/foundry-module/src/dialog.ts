@@ -168,7 +168,7 @@ async function dialogNotifyGm(notice: Notice): Promise<{ success: true }> {
   logNotice(text);
   const level = notice.kind === 'escalation' ? 'warn' : 'info';
   (ui as any).notifications?.[level](`NPC dialog: ${text}`, {
-    permanent: notice.kind === 'escalation',
+    permanent: notice.kind === 'escalation' || notice.kind === 'gm-command',
   });
   return { success: true };
 }
