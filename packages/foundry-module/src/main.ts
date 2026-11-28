@@ -7,7 +7,7 @@ import {
 } from './extension-tools.js';
 import { SocketBridge } from './socket-bridge.js';
 import { QueryHandlers } from './queries.js';
-import { listenForPlayerLines } from './dialog.js';
+import { listenForPlayerLines } from './dialog/compose.js';
 import { ModuleSettings } from './settings.js';
 import { CampaignHooks } from './campaign-hooks.js';
 import { ComfyUIManager } from './comfyui-manager.js';
@@ -73,7 +73,7 @@ class FoundryMCPBridge {
       // Forward player chat lines to the backend for NPC dialog
       listenForPlayerLines(
         (type, data) => this.socketBridge?.emitToServer(type, data),
-        () => !!this.socketBridge?.isConnected(),
+        () => !!this.socketBridge?.isConnected()
       );
 
       // Expose data access globally for settings UI
@@ -83,7 +83,7 @@ class FoundryMCPBridge {
       console.log(`[${MODULE_ID}] Module initialized successfully`);
     } catch (error) {
       console.error(`[${MODULE_ID}] Failed to initialize:`, error);
-      ui.notifications.error("Failed to initialize Tedious GM MCP");
+      ui.notifications.error('Failed to initialize Tedious GM MCP');
       throw error;
     }
   }

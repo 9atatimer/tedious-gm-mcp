@@ -1,8 +1,9 @@
 # adherence.toml -- the Foundry module package's declaration to the
 # adherence suite (tds-utils adherence skill).
 #
-# Declared: the module's NPC dialog adapter and the user-query guard, its
-# new code. Held to the bar from the change after this one lands.
+# Declared: the module's NPC dialog -- the feed and table adapters, their
+# Foundry port and the composition root that alone names Foundry's globals
+# -- and the user-query guard, its new code.
 #
 # Left UNDECLARED on purpose: everything else under src/ -- main.ts, the
 # query handlers, the bridge and the UI, inherited from upstream. It is
@@ -14,11 +15,18 @@
 
 [layers]
 adapters = [
-    "src/dialog.ts",
+    "src/dialog/feed.ts",
+    "src/dialog/foundry.ts",
+    "src/dialog/table.ts",
     "src/query-guard.ts",
 ]
+"composition root" = [
+    "src/dialog/compose.ts",
+]
 test = [
-    "src/dialog.test.ts",
+    "src/dialog/compose.test.ts",
+    "src/dialog/feed.test.ts",
+    "src/dialog/table.test.ts",
     "src/query-guard.test.ts",
 ]
 

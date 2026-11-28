@@ -1,5 +1,5 @@
 import { MODULE_ID } from './constants.js';
-import { registerDialogQueries, registerPrivateLine } from './dialog.js';
+import { registerDialogQueries, registerPrivateLine } from './dialog/compose.js';
 import { listExtensionTools, callExtensionTool } from './extension-tools.js';
 import { FoundryDataAccess } from './data-access.js';
 import { ComfyUIManager } from './comfyui-manager.js';
