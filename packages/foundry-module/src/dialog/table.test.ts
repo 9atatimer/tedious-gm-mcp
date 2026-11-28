@@ -227,3 +227,31 @@ describe('private lines, received', () => {
     expect(annSide.chatLog).toHaveLength(1);
   });
 });
+
+describe('GM notices', () => {
+  it('Given a notice worded by the backend, When it arrives, Then it is shown as given, and an urgent one stays until dismissed', async () => {
+    const t = fakeTable();
+    const table = new DialogTable(t.port);
+    await table.notifyGm({ text: 'Eden asked Tobin about secret F12', urgent: true });
+    await table.notifyGm({ text: 'Eden tried to persuade Tobin: F04 success', urgent: false });
+    expect(t.notify).toHaveBeenCalledWith('warn', 'NPC dialog: Eden asked Tobin about secret F12', {
+      permanent: true,
+    });
+    expect(t.notify).toHaveBeenCalledWith(
+      'info',
+      'NPC dialog: Eden tried to persuade Tobin: F04 success',
+      { permanent: false }
+    );
+    expect(table.notices()).toEqual([
+      '12:00:00 Eden asked Tobin about secret F12',
+      '12:00:00 Eden tried to persuade Tobin: F04 success',
+    ]);
+  });
+
+  it('Given more notices than the log keeps, When another arrives, Then the oldest is dropped', async () => {
+    const table = new DialogTable(fakeTable().port);
+    for (let i = 0; i < 51; i += 1) await table.notifyGm({ text: `n${i}`, urgent: false });
+    expect(table.notices()).toHaveLength(50);
+    expect(table.notices()[0]).toBe('12:00:00 n1');
+  });
+});
