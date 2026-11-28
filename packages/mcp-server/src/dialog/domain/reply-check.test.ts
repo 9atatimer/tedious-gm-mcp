@@ -139,3 +139,40 @@ describe('checkReply against evasion (PR#50 review)', () => {
     expect(checkReply({ ...base, deflectionIndex: -1, reply: { text: 'Sable paid the thief.', factIds: [] } })).toMatchObject({ deflection: 'Ask someone else.' });
   });
 });
+
+describe('checkReply against evasion, second pass (PR#50 re-review)', () => {
+  const p = parseScenePackage({
+    scene: 'T', rumors: [], ambient: [],
+    facts: [{ id: 'S1', tier: 'secret', text: 'x', knownBy: ['cook'], telltales: ['the king is dead', 'Murdered!', 'lord', 'strasse'] }],
+    npcs: { cook: { deflections: ['No.'] } },
+  });
+  const blocked = (text: string) => checkReply({ ...base, pkg: p, reply: { text, factIds: [] } }).pass === false;
+
+  it('Given invisible format or control characters inside a telltale, When checked, Then it still fails', () => {
+    for (const ch of ['‎', '⁢', 'ㅤ', '᠎', '‪', '\u0000']) expect(blocked(`the ki${ch}ng is dead`)).toBe(true);
+  });
+
+  it('Given punctuation or hyphens between the words of a telltale, When checked, Then it still fails', () => {
+    expect(blocked('the king, is dead')).toBe(true);
+    expect(blocked('the-king is dead')).toBe(true);
+  });
+
+  it('Given a telltale written with punctuation, When the reply has the plain word, Then it still fails', () => {
+    expect(blocked('He was murdered in his bed.')).toBe(true);
+  });
+
+  it('Given Latin letter variants, When checked, Then they fold to the plain letters', () => {
+    expect(blocked('łord of the manor')).toBe(true);
+    expect(blocked('lørd of the manor')).toBe(true);
+    expect(blocked('down the straße')).toBe(true);
+  });
+
+  it('Given letters outside the Latin script, When checked, Then the reply fails', () => {
+    expect(checkReply({ ...base, reply: { text: 'The кing sends regards.', factIds: [] } })).toMatchObject({ pass: false, rule: 'contains letters outside the setting\'s script' });
+  });
+
+  it('Given narration with emphasis, a comma or an adverb between name and verb, When checked, Then it fails', () => {
+    const named = { ...base, playerCharacterNames: ['Bob'] };
+    for (const text of ['*Bob* nods.', 'Bob, nods.', 'Bob quietly nods.']) expect(checkReply({ ...named, reply: { text, factIds: [] } }).pass).toBe(false);
+  });
+});
