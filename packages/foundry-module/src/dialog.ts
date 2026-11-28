@@ -21,6 +21,7 @@ interface Notice {
   fact?: string;
   rule?: string;
   line?: string;
+  message?: string;
 }
 
 type Emit = (type: string, data: unknown) => void;
@@ -57,8 +58,10 @@ function speakerFor(actor: any): any {
 }
 
 function noticeText(n: Notice): string {
-  const who = n.npc ? voicedActor(n.npc)?.name ?? n.npc : 'NPC';
-  const pc = n.character ? (game as any).actors.get(n.character)?.name ?? n.character : 'a player';
+  const who = n.npc ? (voicedActor(n.npc)?.name ?? n.npc) : 'NPC';
+  const pc = n.character
+    ? ((game as any).actors.get(n.character)?.name ?? n.character)
+    : 'a player';
   switch (n.kind) {
     case 'escalation':
       return `${pc} asked ${who} about secret ${n.fact}: "${n.line}"`;
@@ -70,13 +73,20 @@ function noticeText(n: Notice): string {
       return `${pc}'s roll against ${who} could not be judged`;
     case 'ai-unavailable':
       return `${who} had no answer in time for ${pc}; a deflection was posted`;
+    case 'gm-command':
+      return `!npc: ${n.message}`;
     default:
       return `${who}: ${n.kind}`;
   }
 }
 
 /** Show a line in this client's chat log only. It is never saved, so no other client receives it. */
-function renderLocally(speakerName: string, img: string | undefined, text: string, note: string): void {
+function renderLocally(
+  speakerName: string,
+  img: string | undefined,
+  text: string,
+  note: string
+): void {
   const log = document.querySelector('#chat-log, .chat-log');
   if (!log) return;
   const li = document.createElement('li');
@@ -90,27 +100,48 @@ function renderLocally(speakerName: string, img: string | undefined, text: strin
 
 // Query handlers (the backend calls these over the bridge)
 
-async function dialogPostPublic(data: { npc: string; text: string }): Promise<{ id?: string; error?: string }> {
+async function dialogPostPublic(data: {
+  npc: string;
+  text: string;
+}): Promise<{ id?: string; error?: string }> {
   const actor = voicedActor(data.npc);
   if (!actor) return { error: `no voiced NPC "${data.npc}"` };
-  const msg = await ChatMessage.create({ speaker: speakerFor(actor), content: `<p>${escapeHtml(data.text)}</p>` } as any);
+  const msg = await ChatMessage.create({
+    speaker: speakerFor(actor),
+    content: `<p>${escapeHtml(data.text)}</p>`,
+  } as any);
   return { id: (msg as any)?.id };
 }
 
 /** Private lines this GM client has sent, by line id, so a receiver can confirm them. */
 const sentPrivate = new Map<string, string>();
 
-async function dialogPostPrivate(data: { npc: string; text: string; to: string }): Promise<{ id?: string; error?: string }> {
+async function dialogPostPrivate(data: {
+  npc: string;
+  text: string;
+  to: string;
+}): Promise<{ id?: string; error?: string }> {
   const actor = voicedActor(data.npc);
   const pc = (game as any).actors.get(data.to);
   if (!actor || !pc) return { error: 'unknown NPC or character' };
   const line = `private-${foundry.utils.randomID()}`;
   sentPrivate.set(line, data.text);
   renderLocally(actor.name, actor.img, data.text, `privately to ${pc.name}`);
-  const players = (game as any).users.filter((u: any) => !u.isGM && u.active && pc.testUserPermission(u, 'OWNER'));
-  const payload = { line, from: (game as any).user.id, speaker: actor.name, img: actor.img, text: data.text };
-  const sent = await Promise.allSettled(players.map((u: any) => u.query(`${MODULE_ID}.dialogPrivateLine`, payload, { timeout: 10000 })));
-  if (!sent.some(r => r.status === 'fulfilled')) return { error: `no owner of ${pc.name} received the line` };
+  const players = (game as any).users.filter(
+    (u: any) => !u.isGM && u.active && pc.testUserPermission(u, 'OWNER')
+  );
+  const payload = {
+    line,
+    from: (game as any).user.id,
+    speaker: actor.name,
+    img: actor.img,
+    text: data.text,
+  };
+  const sent = await Promise.allSettled(
+    players.map((u: any) => u.query(`${MODULE_ID}.dialogPrivateLine`, payload, { timeout: 10000 }))
+  );
+  if (!sent.some(r => r.status === 'fulfilled'))
+    return { error: `no owner of ${pc.name} received the line` };
   return { id: line };
 }
 
@@ -126,7 +157,9 @@ async function dialogNotifyGm(notice: Notice): Promise<{ success: true }> {
   noticeLog.push(`${new Date().toLocaleTimeString()} ${text}`);
   if (noticeLog.length > NOTICE_LOG_LIMIT) noticeLog.shift();
   const level = notice.kind === 'escalation' ? 'warn' : 'info';
-  (ui as any).notifications?.[level](`NPC dialog: ${text}`, { permanent: notice.kind === 'escalation' });
+  (ui as any).notifications?.[level](`NPC dialog: ${text}`, {
+    permanent: notice.kind === 'escalation',
+  });
   return { success: true };
 }
 
@@ -140,7 +173,11 @@ async function dialogScenePackage(): Promise<unknown> {
   const viewed = (game as any).scenes?.viewed?.journal;
   const fromScene = viewed?.getFlag?.(MODULE_ID, 'scenePackage');
   if (fromScene) return fromScene;
-  return (game as any).journal.find((j: any) => j.getFlag(MODULE_ID, 'scenePackage'))?.getFlag(MODULE_ID, 'scenePackage') ?? null;
+  return (
+    (game as any).journal
+      .find((j: any) => j.getFlag(MODULE_ID, 'scenePackage'))
+      ?.getFlag(MODULE_ID, 'scenePackage') ?? null
+  );
 }
 
 async function dialogPlayerCharacters(): Promise<unknown[]> {
@@ -173,9 +210,21 @@ export function registerDialogQueries(): void {
  */
 export function registerPrivateLine(): void {
   CONFIG.queries[`${MODULE_ID}.dialogConfirmPrivate`] = dialogConfirmPrivate as any;
-  CONFIG.queries[`${MODULE_ID}.dialogPrivateLine`] = (async (data: { line: string; from: string; speaker: string; img?: string; text: string }) => {
+  CONFIG.queries[`${MODULE_ID}.dialogPrivateLine`] = (async (data: {
+    line: string;
+    from: string;
+    speaker: string;
+    img?: string;
+    text: string;
+  }) => {
     const gm = (game as any).users.get(data?.from);
-    const confirmed = gm?.isGM ? await gm.query(`${MODULE_ID}.dialogConfirmPrivate`, { line: data.line, text: data.text }, { timeout: 5000 }) : false;
+    const confirmed = gm?.isGM
+      ? await gm.query(
+          `${MODULE_ID}.dialogConfirmPrivate`,
+          { line: data.line, text: data.text },
+          { timeout: 5000 }
+        )
+      : false;
     if (confirmed !== true) throw new Error('This private NPC line was not sent by the GM');
     renderLocally(data.speaker, data.img, data.text, 'to you only');
     return { shown: true };
@@ -188,13 +237,33 @@ export function listenForPlayerLines(emit: Emit, isBridged: () => boolean): void
     if (!(game as any).user?.isGM || !isBridged()) return;
     const author = msg.author ?? (game as any).users.get(msg.user);
     if (!author || author.isGM) return;
-    if ((msg.rolls?.length ?? 0) > 0) return;
+    const speaker = (game as any).actors.get(msg.speaker?.actor) ?? author.character;
+    if (!speaker || speaker.type !== 'character' || !speaker.testUserPermission?.(author, 'OWNER'))
+      return;
+    const targeted = [...(author.targets ?? [])]
+      .map((t: any) => voicedKey(t.actor))
+      .filter((k): k is string => !!k);
+    if ((msg.rolls?.length ?? 0) > 0) {
+      // A roll card, even a private one; the backend's game system decides whether it is a check.
+      emit('dialog-roll', {
+        character: speaker.id,
+        targeted,
+        dnd5e: msg.flags?.dnd5e,
+        total: msg.rolls[0]?.total,
+      });
+      return;
+    }
     // Whispers to NPCs are not supported yet; a whisper is never answered in public.
     if ((msg.whisper?.length ?? 0) > 0) return;
-    const speaker = (game as any).actors.get(msg.speaker?.actor) ?? author.character;
-    if (!speaker || speaker.type !== 'character' || !speaker.testUserPermission?.(author, 'OWNER')) return;
-    const targeted = [...(author.targets ?? [])].map((t: any) => voicedKey(t.actor)).filter((k): k is string => !!k);
     emit('dialog-line', { character: speaker.id, text: plainText(msg.content ?? ''), targeted });
+  });
+
+  // GM commands: a GM's `!npc ...` line goes to the backend and is never posted.
+  Hooks.on('chatMessage', (_log: unknown, message: string) => {
+    if (!(game as any).user?.isGM || !/^\s*!npc\b/i.test(message ?? '')) return undefined;
+    if (isBridged()) emit('dialog-gm', { text: message.trim() });
+    else (ui as any).notifications?.warn('NPC dialog: this client does not hold the MCP bridge');
+    return false;
   });
 }
 
