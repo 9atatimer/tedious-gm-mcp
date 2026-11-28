@@ -52,6 +52,7 @@ import { DSA5CharacterCreator } from './systems/dsa5/character-creator.js';
 import { DnD5eAddFeatureTool } from './tools/dnd5e/add-feature.js';
 import { DnD5eNpcTools } from './tools/dnd5e/npc.js';
 import { DnD5eFeaturesFromCompendiumTools } from './tools/dnd5e/features.js';
+import { startDialog } from './dialog/wiring.js';
 
 // NINJO: configurable like the port below, for running the backend in a
 // container, where a process bound to loopback cannot be reached through a
@@ -1150,6 +1151,9 @@ async function startBackend(): Promise<void> {
 
   const foundryClient = new FoundryClient(config.foundry, logger);
 
+  // NPC dialog (DESIGN.npc-dialog.md): off unless DIALOG_ENABLED=true.
+  const dialog = startDialog({ bridge: foundryClient, logger, env: process.env });
+
   // Initialize system registry and register adapters
   const { getSystemRegistry } = await import('./systems/index.js');
   const { DnD5eAdapter } = await import('./systems/dnd5e/adapter.js');
@@ -1521,6 +1525,8 @@ async function startBackend(): Promise<void> {
   const IDLE_SHUTDOWN_MS = Number(process.env.FOUNDRY_MCP_IDLE_SHUTDOWN_MS || 60000);
 
   const checkIdleShutdown = () => {
+    // Players talk to NPCs with no agent session attached, so the backend stays up while dialog is on.
+    if (dialog.enabled) return;
     if (connectedWrappers > 0) {
       if (shutdownTimer) {
         clearTimeout(shutdownTimer);
