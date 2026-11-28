@@ -255,3 +255,33 @@ describe('GM notices', () => {
     expect(table.notices()[0]).toBe('12:00:00 n1');
   });
 });
+
+describe('overrule', () => {
+  it('The GM overrules a reply: Given a posted public line, When withdrawn, Then it is deleted for everyone and the GM keeps a copy in the notices and its own chat log', async () => {
+    const t = fakeTable();
+    const del = vi.fn(async () => undefined);
+    t.port.chatMessage = id =>
+      id === 'm1'
+        ? {
+            id: 'm1',
+            content: '<p>The thief was Wren.</p>',
+            speaker: { alias: 'Tobin' },
+            delete: del,
+          }
+        : undefined;
+    const table = new DialogTable(t.port);
+    expect(await table.withdraw({ id: 'm1' })).toEqual({ success: true });
+    expect(del).toHaveBeenCalled();
+    expect(table.notices().at(-1)).toMatch(/overruled Tobin: "The thief was Wren\."/);
+    expect(t.chatLog).toHaveLength(1);
+    expect(t.chatLog[0]).toContain('The thief was Wren.');
+    expect(t.chatLog[0]).toContain('overruled; players no longer see this');
+  });
+
+  it('Given a line that is gone, When withdrawn, Then nothing happens and it reports failure', async () => {
+    const t = fakeTable();
+    const table = new DialogTable(t.port);
+    expect(await table.withdraw({ id: 'gone' })).toEqual({ success: false });
+    expect(table.notices()).toEqual([]);
+  });
+});
