@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { EventEmitter } from 'node:events';
+import { describe, expect, it, vi } from 'vitest';
 import { WebConsole } from './web-console.js';
 
 const view = { running: false, npcs: [], dispositions: [], unlocks: [] };
@@ -15,6 +16,18 @@ function make() {
   });
   return { console, commands };
 }
+/** A server that never opens a socket: it records where it was asked to listen. */
+class FakeServer extends EventEmitter {
+  listening: unknown[] = [];
+  listen(port: number, host: string): this {
+    this.listening = [port, host];
+    return this;
+  }
+  close(): this {
+    return this;
+  }
+}
+
 const local = { host: '127.0.0.1:31416', 'x-console-token': 'tok' };
 
 describe('WebConsole', () => {
@@ -104,5 +117,22 @@ describe('WebConsole', () => {
     for (let i = 0; i < 120; i++) console.publish({ text: `n${i}`, urgent: false });
     expect(console.notices().length).toBe(100);
     expect(console.notices().at(-1)?.text).toBe('n119');
+  });
+
+  it('Given the console port is taken, When the server reports the error, Then the console hears it and nothing throws', () => {
+    // Port 70000 is out of range, so the old code throws before it can bind a real socket.
+    const console = new WebConsole({
+      token: 'tok',
+      port: 70000,
+      snapshot: async () => view,
+      command: async () => {},
+    });
+    const server = new FakeServer();
+    const onError = vi.fn();
+    expect(() => console.listen(onError, () => server)).not.toThrow();
+    expect(server.listening).toEqual([70000, '127.0.0.1']);
+    const inUse = Object.assign(new Error('listen EADDRINUSE'), { code: 'EADDRINUSE' });
+    expect(() => server.emit('error', inUse)).not.toThrow();
+    expect(onError).toHaveBeenCalledWith(inUse);
   });
 });

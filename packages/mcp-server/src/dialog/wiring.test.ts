@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { startDialog } from './wiring.js';
 
 function fakeBridge() {
@@ -37,6 +37,20 @@ describe('startDialog', () => {
     expect(handle.enabled).toBe(true);
     expect(b.routes.sort()).toEqual(['dialog-gm', 'dialog-line', 'dialog-roll']);
     expect(handle.console).toBeUndefined();
+    handle.stop();
+  });
+
+  it('Given a console port out of range, When the backend starts, Then dialog runs with the console off and the GM is told why', () => {
+    const b = fakeBridge();
+    const error = vi.fn();
+    const handle = startDialog({
+      bridge: b.bridge,
+      logger: { info: () => {}, error },
+      env: { ...on, DIALOG_CONSOLE_PORT: '70000' },
+    });
+    expect(handle.enabled).toBe(true);
+    expect(handle.console).toBeUndefined();
+    expect(error).toHaveBeenCalled();
     handle.stop();
   });
 });
