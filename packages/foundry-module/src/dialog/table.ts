@@ -57,6 +57,24 @@ export interface PrivateLine {
   text: string;
 }
 
+/** What the GM client recorded of one private line it sent. */
+interface SentLine {
+  readonly text: string;
+  readonly speaker: string;
+  readonly img: string | undefined;
+  /** The ids of the users the line was sent to. */
+  readonly to: readonly string[];
+}
+
+/** What a receiving client asks the GM to confirm: the line as shown, and who it is shown to. */
+export interface PrivateLineClaim {
+  line?: unknown;
+  text?: unknown;
+  speaker?: unknown;
+  img?: unknown;
+  to?: unknown;
+}
+
 // Helpers
 
 /** Text made safe to put inside HTML, as content or an attribute value. */
@@ -91,6 +109,18 @@ function scenePackageOf(doc: DialogFlagged | undefined): unknown {
   return doc?.getFlag(MODULE_ID, 'scenePackage');
 }
 
+/** Whether a claim is the line the GM sent, word for word, to a user it was sent to. */
+function isSentLine(sent: SentLine | undefined, claim: PrivateLineClaim): boolean {
+  return (
+    !!sent &&
+    claim.text === sent.text &&
+    claim.speaker === sent.speaker &&
+    (claim.img ?? undefined) === sent.img &&
+    typeof claim.to === 'string' &&
+    sent.to.includes(claim.to)
+  );
+}
+
 /** A line for this client's chat log only: speaker, portrait, text and a note. */
 export function chatLogEntry(
   speaker: string,
@@ -109,7 +139,7 @@ export function chatLogEntry(
 /** The query handlers the backend calls, bound to one Foundry port. */
 export class DialogTable {
   /** Private lines this GM client has sent, by line id, so a receiver can confirm them. */
-  private readonly sentPrivate = new Map<string, string>();
+  private readonly sentPrivate = new Map<string, SentLine>();
 
   /** The GM's recent dialog notices, newest last. */
   private readonly noticeLog: string[] = [];
@@ -141,7 +171,15 @@ export class DialogTable {
     const pc = this.port.actor(data.to);
     if (!actor || !pc) return { error: 'unknown NPC or character' };
     const line = `private-${this.port.randomId()}`;
-    this.sentPrivate.set(line, data.text);
+    const owners = this.port
+      .users()
+      .filter(u => !u.isGM && u.active && pc.testUserPermission(u, 'OWNER'));
+    this.sentPrivate.set(line, {
+      text: data.text,
+      speaker: actor.name,
+      img: actor.img,
+      to: owners.map(u => u.id),
+    });
     this.port.appendToChatLog(
       chatLogEntry(actor.name, actor.img, data.text, `privately to ${pc.name}`)
     );
@@ -152,9 +190,6 @@ export class DialogTable {
       img: actor.img,
       text: data.text,
     };
-    const owners = this.port
-      .users()
-      .filter(u => !u.isGM && u.active && pc.testUserPermission(u, 'OWNER'));
     const sent = await Promise.allSettled(
       owners.map(u => u.query(PRIVATE_LINE_QUERY, payload, { timeout: PRIVATE_LINE_TIMEOUT_MS }))
     );
@@ -163,14 +198,18 @@ export class DialogTable {
     return { id: line };
   }
 
-  /** Did this GM client send this private line? Any client may ask; it learns only yes or no. */
-  async confirmPrivate(data: { line?: unknown; text?: unknown }): Promise<boolean> {
-    return typeof data?.line === 'string' && this.sentPrivate.get(data.line) === data.text;
+  /**
+   * Did this GM client send this private line, with this text, speaker and
+   * portrait, to this user? Any client may ask; it learns only yes or no.
+   */
+  async confirmPrivate(data: PrivateLineClaim): Promise<boolean> {
+    return typeof data?.line === 'string' && isSentLine(this.sentPrivate.get(data.line), data);
   }
 
   /**
    * On a player's client: show a private line, but only after the GM it
-   * names, who must be a GM user, confirms sending that line id and text.
+   * names, who must be a GM user, confirms sending that line, with that
+   * text, speaker and portrait, to this client's user.
    * Foundry never tells a query handler its sender (Issue#52, Issue#58).
    */
   async receivePrivateLine(data: PrivateLine): Promise<{ shown: true }> {
@@ -178,7 +217,13 @@ export class DialogTable {
     const confirmed = gm?.isGM
       ? await gm.query(
           CONFIRM_QUERY,
-          { line: data.line, text: data.text },
+          {
+            line: data.line,
+            text: data.text,
+            speaker: data.speaker,
+            img: data.img,
+            to: this.port.localUser()?.id ?? '',
+          },
           { timeout: CONFIRM_TIMEOUT_MS }
         )
       : false;
