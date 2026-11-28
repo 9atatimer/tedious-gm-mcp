@@ -108,13 +108,11 @@ async function postDeflection(deps: DialogDeps, npc: VoicedNpc, character: Chara
   const state = deps.state.get();
   const used = state.deflectionsUsed.get(npc.key) ?? 0;
   const text = deflection ?? npc.deflections[used % Math.max(npc.deflections.length, 1)] ?? '';
+  // Take the turn before posting, so a concurrent deflection picks the next one.
+  deps.state.set({ ...state, deflectionsUsed: new Map(state.deflectionsUsed).set(npc.key, used + 1) });
   const id = await deps.table.postPublic(npc.key, text);
   const after = deps.state.get();
-  deps.state.set({
-    ...after,
-    deflectionsUsed: new Map(after.deflectionsUsed).set(npc.key, used + 1),
-    aiLines: new Set(after.aiLines).add(id),
-  });
+  deps.state.set({ ...after, aiLines: new Set(after.aiLines).add(id) });
   return { kind: 'deflection', npc: npc.key, text };
 }
 

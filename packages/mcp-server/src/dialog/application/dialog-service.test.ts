@@ -196,3 +196,11 @@ describe('handlePlayerLine', () => {
     expect(table.notices).toContainEqual(expect.objectContaining({ kind: 'ai-unavailable' }));
   });
 });
+
+describe('handlePlayerLine under concurrency', () => {
+  it('Given two lines to one NPC that both end in deflections, When they run at once, Then the NPC does not repeat itself', async () => {
+    model.answer('not json', 'not json either');
+    await Promise.all([ask('ann', 'Cook, a word?'), ask('bob', 'Cook, a word?')]);
+    expect(table.lines.map(l => l.text).sort()).toEqual(['Ask someone else.', 'Not my business.']);
+  });
+});
