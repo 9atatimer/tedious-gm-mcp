@@ -1,0 +1,125 @@
+/**
+ * The feed adapter: what the bridged GM client hears at the table and sends
+ * to the backend, against a fake Foundry port.
+ */
+
+import { describe, expect, it, vi } from 'vitest';
+import type { DialogActor, DialogChatMessage, DialogUser, FoundryPort } from './foundry.js';
+import { DialogFeed } from './feed.js';
+
+// Constants
+
+const Q = 'tedious-gm-mcp';
+
+// Types
+
+interface FakeFeed {
+  feed: DialogFeed;
+  emit: ReturnType<typeof vi.fn>;
+  notify: ReturnType<typeof vi.fn>;
+  ann: DialogUser;
+  bob: DialogUser;
+  gm: DialogUser;
+  /** Tokens by scene id, then token id. */
+  scenes: Map<string, Map<string, DialogActor>>;
+}
+
+// Helpers
+
+function person(id: string, isGM: boolean): DialogUser {
+  return { id, isGM, active: true, query: vi.fn() };
+}
+
+function actorOf(id: string, ownerId: string | null, key?: string): DialogActor {
+  return {
+    id,
+    name: id,
+    type: ownerId ? 'character' : 'npc',
+    getFlag: (scope, flag) => (key && scope === Q && flag === 'tavern' ? { key } : undefined),
+    testUserPermission: u => u.id === ownerId,
+  };
+}
+
+function fakeFeed(options: { localIsGm?: boolean; bridged?: boolean } = {}): FakeFeed {
+  const gm = person('gm', true);
+  const ann = person('ann', false);
+  const bob = person('bob', false);
+  const users = new Map([gm, ann, bob].map(u => [u.id, u]));
+  const actors = new Map([['pcA', actorOf('pcA', 'ann')]]);
+  const scenes = new Map<string, Map<string, DialogActor>>();
+  const local = options.localIsGm === false ? ann : gm;
+  const emit = vi.fn();
+  const notify = vi.fn();
+  const port = {
+    localUser: () => local,
+    user: (id: string) => users.get(id),
+    actor: (id: string) => actors.get(id),
+    sceneTokenActor: (sceneId: string, tokenId: string) => scenes.get(sceneId)?.get(tokenId),
+    viewedScene: () => undefined,
+    plainText: (html: string) => html.replace(/<[^>]+>/g, '').trim(),
+    notify,
+  } as unknown as FoundryPort;
+  const feed = new DialogFeed(port, emit, () => options.bridged ?? true);
+  return { feed, emit, notify, ann, bob, gm, scenes };
+}
+
+function line(author: DialogUser, extra: Partial<DialogChatMessage> = {}): DialogChatMessage {
+  return {
+    author,
+    content: '<p>Tobin, hi</p>',
+    speaker: { actor: 'pcA' },
+    rolls: [],
+    whisper: [],
+    ...extra,
+  };
+}
+
+// Behaviors
+
+describe('player chat lines', () => {
+  it('Given a player speaking as their own character, When the line is posted, Then it is forwarded', () => {
+    const f = fakeFeed();
+    f.feed.onChatMessageCreated(line(f.ann));
+    expect(f.emit).toHaveBeenCalledWith('dialog-line', {
+      character: 'pcA',
+      text: 'Tobin, hi',
+      targeted: [],
+    });
+  });
+
+  it("Given a player speaking as someone else's character, When the line is posted, Then it is not forwarded", () => {
+    const f = fakeFeed();
+    f.feed.onChatMessageCreated(line(f.bob));
+    expect(f.emit).not.toHaveBeenCalled();
+  });
+
+  it('Given a whisper, When it is posted, Then it is not forwarded', () => {
+    const f = fakeFeed();
+    f.feed.onChatMessageCreated(line(f.ann, { whisper: ['gm'] }));
+    expect(f.emit).not.toHaveBeenCalled();
+  });
+
+  it('Given a GM line, When it is posted, Then it is not forwarded', () => {
+    const f = fakeFeed();
+    f.feed.onChatMessageCreated(line(f.gm));
+    expect(f.emit).not.toHaveBeenCalled();
+  });
+
+  it('Given a message that names its author only by id, When it is posted, Then the author is looked up', () => {
+    const f = fakeFeed();
+    f.feed.onChatMessageCreated(line(f.ann, { author: null, user: 'ann' }));
+    expect(f.emit).toHaveBeenCalledWith(
+      'dialog-line',
+      expect.objectContaining({ character: 'pcA' })
+    );
+  });
+
+  it('Given a client that is not the bridged GM, When a line is posted, Then nothing is forwarded', () => {
+    const notBridged = fakeFeed({ bridged: false });
+    notBridged.feed.onChatMessageCreated(line(notBridged.ann));
+    expect(notBridged.emit).not.toHaveBeenCalled();
+    const player = fakeFeed({ localIsGm: false });
+    player.feed.onChatMessageCreated(line(player.ann));
+    expect(player.emit).not.toHaveBeenCalled();
+  });
+});
