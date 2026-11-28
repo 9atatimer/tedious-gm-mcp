@@ -5,7 +5,15 @@
 import type { CharacterKey } from '../domain/knowledge.js';
 import type { NpcKey, ScenePackage } from '../domain/scene.js';
 import type {
-  Clock, GmNotice, LanguageModel, LineId, ModelMessage, PlayerCharacter, PlayerCharacters, ScenePackageSource, TableGateway,
+  Clock,
+  GmNotice,
+  LanguageModel,
+  LineId,
+  ModelMessage,
+  PlayerCharacter,
+  PlayerCharacters,
+  ScenePackageSource,
+  TableGateway,
 } from '../ports.js';
 
 export interface PostedLine {
@@ -39,8 +47,11 @@ export class FakeTable implements TableGateway {
     this.notices.push(notice);
   }
 
-  async withdraw(line: LineId): Promise<void> {
+  /** A private line cannot be withdrawn: it lives only on its reader's screen. */
+  async withdraw(line: LineId): Promise<boolean> {
+    if (this.lines.find(l => l.id === line)?.readableBy !== 'everyone') return false;
     this.withdrawn.push(line);
+    return true;
   }
 }
 
@@ -70,14 +81,19 @@ export class FakeModel implements LanguageModel {
     this.prompts.push(messages);
     if (this.holdNext) {
       this.holdNext = false;
-      return new Promise(resolve => { this.held = resolve; });
+      return new Promise(resolve => {
+        this.held = resolve;
+      });
     }
     return this.answers.shift() ?? '';
   }
 
   /** Everything the model was shown, as one string. */
   everythingShown(): string {
-    return this.prompts.flat().map(m => m.content).join('\n');
+    return this.prompts
+      .flat()
+      .map(m => m.content)
+      .join('\n');
   }
 }
 
@@ -91,7 +107,9 @@ export class FakeClock implements Clock {
   }
 
   after(ms: number): Promise<void> {
-    return new Promise(resolve => { this.timers.push({ at: this.t + ms, fire: resolve }); });
+    return new Promise(resolve => {
+      this.timers.push({ at: this.t + ms, fire: resolve });
+    });
   }
 
   advance(ms: number): void {

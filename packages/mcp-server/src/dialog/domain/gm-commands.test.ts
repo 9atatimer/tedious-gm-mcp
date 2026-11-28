@@ -147,4 +147,17 @@ describe('withAdditions', () => {
     expect(next.voicedNpcs.find(n => n.key === 'cook')?.instructions).toEqual([]);
     expect(new Set(next.facts.map(f => f.id)).size).toBe(next.facts.length);
   });
+
+  it('Given an added guarded fact, When the package is read, Then any approach can unlock it at moderate difficulty', () => {
+    const s = applyGmCommand(EMPTY_DIALOG_STATE, {
+      kind: 'add-fact',
+      npc: 'tobin',
+      tier: 'guarded',
+      text: 'The well is poisoned.',
+    });
+    expect(withAdditions(pkg, s.additions).facts.at(-1)?.unlock).toEqual({
+      approaches: ['persuade', 'deceive', 'intimidate', 'read', 'charm'],
+      difficulty: 'moderate',
+    });
+  });
 });

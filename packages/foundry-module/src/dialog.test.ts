@@ -195,12 +195,22 @@ describe('rolls and GM commands', () => {
       rolls: [{ total: 17 }],
       flags: { dnd5e: { roll: { type: 'skill', skillId: 'per' } } },
     });
+    // The module forwards the message's flags and rolls uninterpreted; only the game system reads them.
     expect(emit).toHaveBeenCalledWith('dialog-roll', {
       character: 'pcA',
       targeted: ['tobin'],
-      dnd5e: { roll: { type: 'skill', skillId: 'per' } },
-      total: 17,
+      message: {
+        flags: { dnd5e: { roll: { type: 'skill', skillId: 'per' } } },
+        rolls: [{ total: 17 }],
+      },
     });
+  });
+
+  it('Given GM chat that only starts like a command, When it is sent, Then it is posted as ordinary chat', () => {
+    const { emit } = setup();
+    expect(hooks.chatMessage!(null, '!npc, silence tobin', {})).not.toBe(false);
+    expect(hooks.chatMessage!(null, '!npcs are fun', {})).not.toBe(false);
+    expect(emit).not.toHaveBeenCalled();
   });
 
   it('Given the GM types an !npc command, When it is sent, Then it goes to the backend and is never posted', () => {

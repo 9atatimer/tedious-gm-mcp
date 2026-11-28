@@ -139,4 +139,17 @@ describe('handleCheck', () => {
     await handleCheck(roll('intimidate', { hard: 99 }), deps);
     expect([unlocked('G1'), unlocked('G2')]).toEqual([false, false]);
   });
+
+  it('Given a judged check, When it resolves, Then the GM is told the outcome for each fact, so a forged roll is visible', async () => {
+    await handleCheck(roll('persuade', { easy: 2, hard: -6 }), deps);
+    expect(table.notices).toEqual([
+      {
+        kind: 'check',
+        npc: 'cook',
+        character: 'ann',
+        approach: 'persuade',
+        outcomes: { G1: 'success', G2: 'failure' },
+      },
+    ]);
+  });
 });

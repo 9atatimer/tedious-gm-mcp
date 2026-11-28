@@ -3,11 +3,18 @@ import { Dnd5eGameSystem } from './dnd5e-game-system.js';
 import recorded from './fixtures/dnd5e-roll-cards.json';
 
 const [per, dec, itm, ins, prf, cha] = recorded.cards;
-const raw = (card: unknown, targeted: string[] = ['tobin']) => ({
-  character: 'eden',
-  targeted,
-  ...(card as object),
-});
+/** What the module forwards: the character, its targets, and the chat message's flags and rolls, uninterpreted. */
+const raw = (card: unknown, targeted: string[] = ['tobin']) => {
+  const c = card as { dnd5e?: unknown; total?: unknown };
+  return {
+    character: 'eden',
+    targeted,
+    message: {
+      flags: { dnd5e: c.dnd5e },
+      rolls: c.total === undefined ? [] : [{ total: c.total }],
+    },
+  };
+};
 
 describe('Dnd5eGameSystem.classify', () => {
   it('Given recorded dnd5e skill cards, When classified, Then each social skill maps to its approach', () => {

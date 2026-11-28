@@ -14,7 +14,17 @@ import { gmAugmentedSource, handleGmLine, tickAmbient } from './gm-service.js';
 
 const pkg = parseScenePackage({
   scene: 'The Test Inn',
-  facts: [],
+  facts: [
+    {
+      id: 'G1',
+      tier: 'guarded',
+      text: 'Tobin saw a barefoot woman.',
+      knownBy: ['tobin'],
+      unlock: { approaches: ['persuade'], difficulty: 'easy' },
+      telltales: ['barefoot'],
+      hint: 'Tobin saw something odd.',
+    },
+  ],
   rumors: [],
   npcs: {
     cook: { name: 'Hesk', aliases: ['cook'], deflections: ['No.'] },
@@ -141,5 +151,65 @@ describe('tickAmbient', () => {
     clock.advance(61_000);
     await tickAmbient(deps);
     expect(table.lines.map(l => l.text)).toEqual(['Old Ebbert snores.', 'Tobin drops a tray.']);
+  });
+});
+
+describe('state that changes while the engine waits', () => {
+  it('Given a tick waiting on the scene package, When the GM silences the next NPC meanwhile, Then it posts no ambient line', async () => {
+    await handleGmLine('!npc start', deps);
+    let release: () => void = () => {};
+    const gate = new Promise<void>(r => {
+      release = r;
+    });
+    const inner = deps.source;
+    deps = {
+      ...deps,
+      source: {
+        load: async () => {
+          await gate;
+          return inner.load();
+        },
+      },
+    };
+    const tick = tickAmbient(deps);
+    await handleGmLine('!npc silence cook', { ...deps, source: inner });
+    release();
+    await tick;
+    expect(table.lines.map(l => l.npc)).not.toContain('cook');
+  });
+
+  it('Given a reply being written, When a Partial check adds a hint meanwhile, Then that hint survives the reply', async () => {
+    model.hold();
+    const asked = handlePlayerLine({ character: 'ann', text: 'Tobin, hi', targeted: [] }, deps);
+    await new Promise(r => setTimeout(r, 0));
+    state.set({ ...state.get(), hints: new Map(state.get().hints).set('tobin|ann', ['G1']) });
+    model.release(reply('Hello.'));
+    await asked;
+    expect(state.get().hints.get('tobin|ann')).toEqual(['G1']);
+  });
+
+  it('Given a failed reply, When the GM silences the NPC while the GM is being told, Then no deflection is posted', async () => {
+    model.answer('not json');
+    const realNotify = table.notifyGm.bind(table);
+    table.notifyGm = async notice => {
+      await realNotify(notice);
+      if (notice.kind === 'ai-unavailable') await handleGmLine('!npc silence tobin', deps);
+    };
+    expect(
+      await handlePlayerLine({ character: 'ann', text: 'Tobin, hi', targeted: [] }, deps)
+    ).toBeNull();
+    expect(table.lines).toEqual([]);
+  });
+
+  it('Given the last AI line was private, When the GM overrules, Then the GM is told it cannot be withdrawn', async () => {
+    await handleGmLine('!npc unlock ann G1', deps);
+    model.answer(JSON.stringify({ utterance: 'I saw a barefoot woman.', factIds: ['G1'] }));
+    await handlePlayerLine({ character: 'ann', text: 'Tobin, hi', targeted: [] }, deps);
+    expect(table.lines[0]?.readableBy).toBe('ann');
+    await handleGmLine('!npc overrule', deps);
+    expect(table.notices.at(-1)).toEqual({
+      kind: 'gm-command',
+      message: expect.stringMatching(/private.*relock/i),
+    });
   });
 });
