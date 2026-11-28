@@ -185,7 +185,7 @@ a page served over HTTPS.
 
 **The two halves ship on different clocks.** A server fix is live as soon
 as the local backend is rebuilt and restarted. A module fix is not live on
-Forge until a release is cut *and* installed there -- the live game keeps
+Forge until a release is cut _and_ installed there -- the live game keeps
 running the old module code. On 2026-09-12 the fix for #3 (generated maps
 auto-activating) was committed and tested while the Forge game still ran
 14.2609.5, so the next generated map still yanked every player onto it.
@@ -209,6 +209,33 @@ already running. The game URL is `https://forge-vtt.com/game/tds-mainland`.
 - "Restart the browser so I can sign in" means: open the debug Chrome at
   the game URL, then wait for the human to sign in and launch the world
   before running the foundry-mcp preflight.
+
+## Foundry 13: what a client can trust
+
+Measured on 13.348 while building NPC dialog. Each fact broke a design
+assumption once.
+
+- Every document and every whisper reaches every client. Permissions only
+  hide things in the UI: a journal owned by one player and a whisper to one
+  player both sit in every other player's `game` data. The only path to one
+  client is a user query to that user.
+- A query handler is called as `handler(queryData, {timeout})` and is never
+  told who sent it (`client/documents/collections/users.mjs`). Any handler
+  in `CONFIG.queries` that does not refuse a second argument is callable by
+  every player with the GM's rights (Issue#52).
+- The `userActivity` broadcast (targets, viewed scene) carries a user id the
+  sending client supplies, and the server relays it unchecked
+  (`dist/components/activity.mjs`). Never trust it for who targets what; a
+  chat message's author is enforced by the server, so data a player stamps
+  on their own message is trustworthy about that player only.
+- A client resolves another user's targets only on the scene it is viewing;
+  on any other scene `user.targets` is empty.
+
+## Live tests write into the campaign
+
+The rig's world (`mainland`) is the real campaign. A test that posts chat,
+rolls or creates documents leaves them in the campaign's history: list what
+the test created, delete exactly that, and say so.
 
 ## Language
 
