@@ -55,8 +55,9 @@ function normalise(s: string): string {
 
 /** Does a bias target ("race:dwarf", "class:cleric", "race:non-human") describe this character? */
 function biasApplies(toward: string, pc: CharacterTraits): boolean {
-  const [kind, rawValue] = toward.split(':', 2);
-  const value = normalise(rawValue ?? '');
+  const colon = toward.indexOf(':');
+  const kind = colon < 0 ? toward : toward.slice(0, colon);
+  const value = normalise(colon < 0 ? '' : toward.slice(colon + 1));
   if (!value) return false;
   if (kind === 'race') {
     const race = normalise(pc.race);
@@ -78,7 +79,7 @@ export function clampDisposition(value: number, policy: DispositionPolicy): numb
 
 /** The disposition an NPC starts with toward a character, from its biases. */
 export function startingDisposition(npc: VoicedNpc, pc: CharacterTraits, policy: DispositionPolicy): number {
-  const shift = npc.biases.filter(b => biasApplies(b.toward, pc)).reduce((sum, b) => sum + (policy.attitudes[b.attitude] ?? 0), 0);
+  const shift = npc.biases.filter(b => biasApplies(b.toward, pc)).reduce((sum, b) => sum + (Object.hasOwn(policy.attitudes, b.attitude) ? policy.attitudes[b.attitude] ?? 0 : 0), 0);
   return clampDisposition(policy.neutral + shift, policy);
 }
 

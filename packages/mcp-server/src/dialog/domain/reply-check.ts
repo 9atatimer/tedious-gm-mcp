@@ -11,15 +11,18 @@
 
 import { type CharacterKey, type Unlocks, tellableFacts } from './knowledge.js';
 import type { FactId, NpcKey, ScenePackage } from './scene.js';
+import { containsNameThenVerb, containsPhrase, isBlank } from './text-match.js';
 
 // Constants
 
 /** Verbs that, right after a player character's name, mean the reply is narrating that character. */
 const NARRATION_VERBS = [
-  'says', 'said', 'asks', 'asked', 'replies', 'replied', 'answers', 'answered', 'agrees', 'agreed', 'nods', 'nodded',
-  'smiles', 'smiled', 'laughs', 'laughed', 'shrugs', 'shrugged', 'decides', 'decided', 'thinks', 'feels', 'draws', 'drew',
-  'attacks', 'hands', 'handed', 'gives', 'gave', 'takes', 'took', 'walks', 'walked', 'pays', 'paid', 'leaves', 'left', 'reaches',
+  'says', 'asks', 'replies', 'answers', 'agrees', 'nods', 'smiles', 'grins', 'laughs', 'shrugs', 'sighs', 'decides', 'thinks',
+  'feels', 'draws', 'attacks', 'hands', 'gives', 'takes', 'walks', 'pays', 'leaves', 'reaches', 'whispers', 'shouts', 'stares',
+  'glares', 'casts', 'opens', 'closes', 'grabs', 'pulls', 'pushes', 'sits', 'stands', 'turns', 'looks', 'steps', 'raises', 'drinks',
 ];
+/** Name parts shorter than this are not matched on their own. */
+const NAME_PART_MIN_LENGTH = 3;
 
 // Types
 
@@ -47,34 +50,30 @@ export interface ReplyCheckInput {
 
 // Helpers
 
-function escapeRegExp(s: string): string {
-  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
-
-function containsPhrase(text: string, phrase: string): boolean {
-  return new RegExp(`(?<![\\p{L}\\p{N}])${escapeRegExp(phrase)}(?![\\p{L}\\p{N}])`, 'iu').test(text);
-}
-
-function narratesCharacter(text: string, name: string): boolean {
-  return new RegExp(`(?<![\\p{L}\\p{N}])${escapeRegExp(name)}\\s+(?:${NARRATION_VERBS.join('|')})(?![\\p{L}\\p{N}])`, 'iu').test(text);
+/** The full name and each name part long enough to stand alone. */
+function nameForms(name: string): string[] {
+  const parts = name.split(/\s+/).filter(p => p.length >= NAME_PART_MIN_LENGTH);
+  return [name, ...(parts.length > 1 ? parts : [])].filter(n => !isBlank(n));
 }
 
 function nextDeflection(pkg: ScenePackage, speaker: NpcKey, index: number): string {
   const deflections = pkg.voicedNpcs.find(n => n.key === speaker)?.deflections ?? [];
-  return deflections[index % Math.max(deflections.length, 1)] ?? '';
+  const n = Math.max(deflections.length, 1);
+  const i = ((Math.trunc(Number.isFinite(index) ? index : 0) % n) + n) % n;
+  return deflections[i] ?? '';
 }
 
 /** The first rule the reply breaks, or null when it breaks none. */
 function brokenRule(input: ReplyCheckInput): string | null {
   const { pkg, speaker, character, unlocks, reply } = input;
-  if (reply.text.trim().length === 0) return 'is empty';
+  if (isBlank(reply.text)) return 'is empty';
   const tellable = new Set(tellableFacts(pkg, { speaker, character, unlocks }).map(f => f.id));
   if (reply.factIds.some(id => !tellable.has(id))) return 'names a fact the speaker may not tell';
   const forbiddenTelltales = pkg.facts.filter(f => !tellable.has(f.id)).flatMap(f => f.telltales);
   if (forbiddenTelltales.some(t => containsPhrase(reply.text, t))) return 'contains a telltale of a fact the speaker may not tell';
-  if (reply.text.length > input.replyLengthCeiling) return 'is over the reply-length bound';
+  if (!(reply.text.length <= input.replyLengthCeiling)) return 'is over the reply-length bound';
   if (pkg.outOfSetting.some(t => containsPhrase(reply.text, t))) return 'contains an out-of-setting term';
-  if (input.playerCharacterNames.some(n => narratesCharacter(reply.text, n))) return 'says what a player character says or does';
+  if (input.playerCharacterNames.flatMap(nameForms).some(n => containsNameThenVerb(reply.text, n, NARRATION_VERBS))) return 'says what a player character says or does';
   return null;
 }
 

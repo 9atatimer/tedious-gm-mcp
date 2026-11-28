@@ -6,6 +6,8 @@
  * Pure domain: no Foundry, no bridge, no I/O.
  */
 
+import { containsPhrase, isBlank } from './text-match.js';
+
 // Constants
 
 export const APPROACHES = ['persuade', 'deceive', 'intimidate', 'read', 'charm'] as const;
@@ -144,6 +146,8 @@ function holdersOf(knownBy: string[], npcKeys: readonly NpcKey[]): NpcKey[] {
 function factProblems(raw: any, npcKeys: readonly NpcKey[]): string[] {
   const id = text(raw?.id) || '(fact with no id)';
   const problems: string[] = [];
+  if (!text(raw?.id).trim()) problems.push(`${id}: a fact needs an id`);
+  if (strings(raw?.knownBy).length === 0) problems.push(`${id}: a fact needs at least one holder`);
   if (!isFactTier(raw?.tier)) problems.push(`${id}: tier "${raw?.tier}" is not public, guarded or secret`);
   for (const holder of strings(raw?.knownBy)) {
     if (holder !== EVERY_VOICED_NPC && !npcKeys.includes(holder)) problems.push(`${id}: holder "${holder}" has no dossier`);
@@ -156,8 +160,10 @@ function factProblems(raw: any, npcKeys: readonly NpcKey[]): string[] {
     else if (!isDifficulty(raw.unlock.difficulty)) problems.push(`${id}: difficulty "${raw.unlock.difficulty}" is not easy, moderate or hard`);
     if (!text(raw?.hint)) problems.push(`${id}: a guarded fact needs a hint`);
   }
-  if ((raw?.tier === 'guarded' || raw?.tier === 'secret') && strings(raw?.telltales).length === 0) {
-    problems.push(`${id}: a ${raw.tier} fact needs at least one telltale`);
+  if (raw?.tier === 'guarded' || raw?.tier === 'secret') {
+    const telltales = strings(raw?.telltales);
+    if (telltales.length === 0) problems.push(`${id}: a ${raw.tier} fact needs at least one telltale`);
+    if (telltales.some(t => isBlank(t))) problems.push(`${id}: a telltale is blank`);
   }
   return problems;
 }
@@ -179,8 +185,20 @@ function toFact(raw: any, npcKeys: readonly NpcKey[]): Fact {
 
 // Entry point
 
+/** Where a telltale of a guarded or secret fact already appears in text anyone may hear. */
+function telltaleLeaks(rawFacts: any[], publicTexts: { where: string; text: string }[]): string[] {
+  const problems: string[] = [];
+  for (const f of rawFacts.filter(x => x?.tier === 'guarded' || x?.tier === 'secret')) {
+    for (const t of strings(f?.telltales).filter(x => !isBlank(x))) {
+      for (const p of publicTexts) if (containsPhrase(p.text, t)) problems.push(`${text(f?.id)}: telltale "${t}" appears in ${p.where}`);
+    }
+  }
+  return problems;
+}
+
 /** Load a scene package from its JSON shape, refusing one that breaks any invariant. */
 export function parseScenePackage(raw: unknown): ScenePackage {
+  if (raw === null || typeof raw !== 'object') throw new ScenePackageError(['a scene package must be an object']);
   const r = raw as any;
   const npcKeys: NpcKey[] = Object.keys(r?.npcs ?? {});
   const problems: string[] = [];
@@ -190,6 +208,12 @@ export function parseScenePackage(raw: unknown): ScenePackage {
 
   const rawFacts: any[] = Array.isArray(r?.facts) ? r.facts : [];
   for (const f of rawFacts) problems.push(...factProblems(f, npcKeys));
+  const seen = new Set<string>();
+  for (const f of rawFacts) {
+    const id = text(f?.id);
+    if (id && seen.has(id)) problems.push(`${id}: duplicate fact id`);
+    seen.add(id);
+  }
 
   const rawRumours: any[] = Array.isArray(r?.rumors ?? r?.rumours) ? (r.rumors ?? r.rumours) : [];
   for (const rumour of rawRumours) {
@@ -198,6 +222,13 @@ export function parseScenePackage(raw: unknown): ScenePackage {
 
   const rawAmbient: any[] = Array.isArray(r?.ambient) ? r.ambient : [];
   for (const a of rawAmbient) if (!npcKeys.includes(text(a?.npc))) problems.push(`ambient line: NPC "${text(a?.npc)}" has no dossier`);
+
+  problems.push(...telltaleLeaks(rawFacts, [
+    ...rawFacts.filter(f => f?.tier === 'public').map(f => ({ where: text(f?.id), text: text(f?.text) })),
+    ...rawRumours.map(x => ({ where: text(x?.id), text: text(x?.text) })),
+    ...rawAmbient.map((a, i) => ({ where: `ambient line ${i + 1}`, text: text(a?.line) })),
+    ...voicedNpcs.flatMap(n => n.deflections.map((d, i) => ({ where: `${n.key} deflection ${i + 1}`, text: d }))),
+  ]));
 
   if (problems.length > 0) throw new ScenePackageError(problems);
 
@@ -208,6 +239,6 @@ export function parseScenePackage(raw: unknown): ScenePackage {
     facts: rawFacts.map(f => toFact(f, npcKeys)),
     rumours: rawRumours.map(x => ({ id: text(x.id), truth: x.truth === true, text: text(x.text), spreadBy: strings(x.spreadBy) })),
     ambient: rawAmbient.map(a => ({ npc: text(a.npc), line: text(a.line) })),
-    outOfSetting: strings(r.outOfSetting),
+    outOfSetting: strings(r.outOfSetting).filter(t => !isBlank(t)),
   };
 }

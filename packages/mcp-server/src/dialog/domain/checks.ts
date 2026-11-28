@@ -127,8 +127,10 @@ export function resolveCheck({
   if (isRepeat(state.checksMade, check)) return notJudged(false);
 
   const eligible = eligibleFacts(pkg, check);
-  const judgedFacts = eligible.filter(f => typeof margins.get(f.id) === 'number');
+  const isJudged = (f: Fact) => Number.isFinite(margins.get(f.id));
+  const judgedFacts = eligible.filter(isJudged);
   if (judgedFacts.length === 0) return notJudged(eligible.length > 0);
+  const someUnjudged = eligible.some(f => !isJudged(f));
 
   const tiers = new Map<FactId, OutcomeTier>(judgedFacts.map(f => [f.id, tierFor(margins.get(f.id) as number, policy.tiers)]));
   let unlocks = state.unlocks;
@@ -142,5 +144,5 @@ export function resolveCheck({
 
   const key = checkKey(check);
   const checksMade: ChecksMade = { made: new Set([...state.checksMade.made, key]), allowed: withoutKey(state.checksMade.allowed, key) };
-  return { judged: true, unjudged: false, tiers, hinted, state: { unlocks, checksMade, disposition } };
+  return { judged: true, unjudged: someUnjudged, tiers, hinted, state: { unlocks, checksMade, disposition } };
 }
