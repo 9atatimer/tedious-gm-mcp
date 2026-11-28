@@ -7,7 +7,7 @@
 
 import { describe, expect, it, vi } from 'vitest';
 import type { DialogActor, DialogUser, FoundryPort } from './foundry.js';
-import { DialogTable } from './table.js';
+import { DialogTable, type PrivateLine } from './table.js';
 
 // Constants
 
@@ -136,8 +136,9 @@ describe('private lines, sent', () => {
       { timeout: 10000 }
     );
     expect(away.query).not.toHaveBeenCalled();
-    expect(await table.confirmPrivate({ line: out.id!, text: 'Psst <b>.' })).toBe(true);
-    expect(await table.confirmPrivate({ line: out.id!, text: 'Something else.' })).toBe(false);
+    const sent = { line: out.id!, text: 'Psst <b>.', speaker: 'Tobin', img: 'npc1.png', to: 'ann' };
+    expect(await table.confirmPrivate(sent)).toBe(true);
+    expect(await table.confirmPrivate({ ...sent, text: 'Something else.' })).toBe(false);
   });
 
   it('Given no owner receives it, When the backend sends a private line, Then it gets an error', async () => {
@@ -180,7 +181,7 @@ describe('private lines, received', () => {
     expect(await table.receivePrivateLine(line)).toEqual({ shown: true });
     expect(gm.query).toHaveBeenCalledWith(
       `${Q}.dialogConfirmPrivate`,
-      { line: 'private-1', text: 'Psst.' },
+      { line: 'private-1', text: 'Psst.', speaker: 'Tobin', img: 't.png', to: 'ann' },
       { timeout: 5000 }
     );
     expect(t.chatLog).toHaveLength(1);
@@ -225,6 +226,64 @@ describe('private lines, received', () => {
     const out = await gmTable.postPrivate({ npc: 'tobin', text: 'Psst.', to: 'pc1' });
     expect(out.id).toBeTruthy();
     expect(annSide.chatLog).toHaveLength(1);
+  });
+});
+
+describe('private lines, replayed', () => {
+  /** The GM client and two players' clients, each query answered by the other side's table. */
+  function party() {
+    const gmSide = fakeTable(fakeUser('gm', true));
+    gmSide.actors.set('npc1', voiced('npc1', 'Tobin', 'tobin'));
+    gmSide.actors.set('pc1', character('pc1', 'Ann', 'ann'));
+    const gmTable = new DialogTable(gmSide.port);
+    const asksGm = fakeUser('gm', true, {
+      query: vi.fn(async (_name: string, d: unknown) => gmTable.confirmPrivate(d as never)),
+    });
+    const annSide = fakeTable(fakeUser('ann', false));
+    const bobSide = fakeTable(fakeUser('bob', false));
+    annSide.users.set('gm', asksGm);
+    bobSide.users.set('gm', asksGm);
+    const annTable = new DialogTable(annSide.port);
+    const bobTable = new DialogTable(bobSide.port);
+    const delivered: PrivateLine[] = [];
+    gmSide.users.set(
+      'ann',
+      fakeUser('ann', false, {
+        query: vi.fn(async (_name: string, d: unknown) => {
+          delivered.push(d as PrivateLine);
+          return annTable.receivePrivateLine(d as PrivateLine);
+        }),
+      })
+    );
+    return { gmTable, annSide, bobSide, annTable, bobTable, delivered };
+  }
+
+  it('Given a genuine private line, When its recipient receives it, Then it is shown', async () => {
+    const p = party();
+    await p.gmTable.postPrivate({ npc: 'tobin', text: 'Psst.', to: 'pc1' });
+    expect(p.annSide.chatLog).toHaveLength(1);
+  });
+
+  it('Given a recipient replays a real line under a forged speaker, When it is received, Then it is refused', async () => {
+    const p = party();
+    await p.gmTable.postPrivate({ npc: 'tobin', text: 'Psst.', to: 'pc1' });
+    const real = p.delivered[0]!;
+    await expect(p.annTable.receivePrivateLine({ ...real, speaker: 'The Mayor' })).rejects.toThrow(
+      /not sent by the GM/
+    );
+    await expect(p.annTable.receivePrivateLine({ ...real, img: 'mayor.png' })).rejects.toThrow(
+      /not sent by the GM/
+    );
+    expect(p.annSide.chatLog).toHaveLength(1);
+  });
+
+  it('Given a recipient replays a real line to another player, When that player receives it, Then it is refused', async () => {
+    const p = party();
+    await p.gmTable.postPrivate({ npc: 'tobin', text: 'Psst.', to: 'pc1' });
+    await expect(p.bobTable.receivePrivateLine(p.delivered[0]!)).rejects.toThrow(
+      /not sent by the GM/
+    );
+    expect(p.bobSide.chatLog).toEqual([]);
   });
 });
 
