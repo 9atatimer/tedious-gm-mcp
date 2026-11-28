@@ -4,6 +4,7 @@
  */
 
 import { nextAmbient } from '../domain/ambient.js';
+import { type GmView, gmView } from '../domain/gm-view.js';
 import type { Names } from '../domain/notices.js';
 import { dispositionLabel } from '../domain/prompt.js';
 import { applyGmCommand, parseGmCommand, withAdditions } from '../domain/gm-commands.js';
@@ -121,4 +122,12 @@ export async function tickAmbient(
   if (!next) return;
   deps.state.set({ ...deps.state.get(), ambientPosted: next.cursor });
   await deps.table.postPublic(next.line.npc, next.line.line);
+}
+
+/** What the GM console shows: the scene as it stands, by name. */
+export async function gmSnapshot(
+  deps: Pick<DialogDeps, 'source' | 'state' | 'characters'>
+): Promise<GmView> {
+  const pkg = await deps.source.load();
+  return gmView(deps.state.get(), pkg, noticeNames(pkg, deps.characters));
 }
