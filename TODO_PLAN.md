@@ -86,6 +86,28 @@ it is in `.claude/skills/foundry-battlemap/`.
 
 ## Now
 
+NPC dialog for the tavern demo comes first (`DESIGN.npc-dialog.md`,
+`ARCHITECTURE.npc-dialog.md`), built on `feat/npc-dialog`; incremental
+PRs land there and the owner merges it to `main`. The route, in
+`blocked_by` order:
+
+- **task-033** -- CI runs the tests and the contract check on every PR,
+  before the first dialog test goes GREEN.
+- **task-034 to task-038** -- the pure domain: scene package, knowledge,
+  addressing, the reply check, checks and disposition. 035 and 036 can run
+  in parallel once 034 lands.
+- **task-039 to task-042** -- the 5e game system, DialogService, the model
+  adapter.
+- **task-043, task-044** -- backend wiring and the module. 044 starts by
+  proving that a GM-sent user query reaches only one player.
+- **task-045** -- rehearse the tavern end to end.
+
+Resuming after lost context: `git log -1 --oneline` on the task's branch
+names the last test that passed; the task file lists the design rows still
+to turn RED -> GREEN; `npm test` shows what is red.
+
+The earlier Now items follow, unchanged:
+
 - **task-010** -- `backup-assets.mjs` records truncated files as complete. It is
   committed and it is a backup tool, which is the worst combination. Either fix
   it test-first or delete it; it must not be run at scale meanwhile.
