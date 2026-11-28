@@ -1,0 +1,131 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { MemoryStateStore } from '../adapters/memory-state-store.js';
+import { DEFAULT_DISPOSITION_POLICY } from '../domain/disposition.js';
+import { parseScenePackage } from '../domain/scene.js';
+import {
+  FakeClock,
+  FakeModel,
+  FakeTable,
+  FixedCharacters,
+  FixedPackage,
+} from '../testing/fakes.js';
+import { type DialogDeps, handlePlayerLine } from './dialog-service.js';
+import { gmAugmentedSource, handleGmLine, tickAmbient } from './gm-service.js';
+
+const pkg = parseScenePackage({
+  scene: 'The Test Inn',
+  facts: [],
+  rumors: [],
+  npcs: {
+    cook: { name: 'Hesk', aliases: ['cook'], deflections: ['No.'] },
+    tobin: { name: 'Tobin', deflections: ['Dunno.'] },
+  },
+  ambient: [
+    { npc: 'cook', line: 'Hesk bangs a pot.' },
+    { npc: 'tobin', line: 'Tobin drops a tray.' },
+    { npc: 'ebbert', line: 'Old Ebbert snores.' },
+  ],
+});
+const ann = { key: 'ann', name: 'Ann', traits: { race: 'Human', classes: [], factions: [] } };
+const reply = (utterance: string) => JSON.stringify({ utterance, factIds: [] });
+
+let table: FakeTable;
+let state: MemoryStateStore;
+let clock: FakeClock;
+let model: FakeModel;
+let deps: DialogDeps;
+
+beforeEach(() => {
+  table = new FakeTable();
+  state = new MemoryStateStore();
+  clock = new FakeClock();
+  model = new FakeModel();
+  const fixed = new FixedPackage(pkg);
+  deps = {
+    model,
+    table,
+    state,
+    clock,
+    source: gmAugmentedSource(fixed, state),
+    characters: new FixedCharacters([ann]),
+    policies: {
+      tiers: { strongAt: 5, successAt: 0, partialAt: -4, badAt: -10 },
+      disposition: DEFAULT_DISPOSITION_POLICY,
+    },
+    params: {
+      replyLengthCeiling: 300,
+      responseTimeCeiling: 1000,
+      memoryTurns: 6,
+      conversationWindow: 60_000,
+      ambientInterval: 30_000,
+    },
+  };
+});
+
+describe('handleGmLine', () => {
+  it('Given a line that is not a command, When the GM posts it, Then nothing happens', async () => {
+    expect(await handleGmLine('Roll initiative.', deps)).toBe(false);
+    expect(table.notices).toEqual([]);
+  });
+
+  it('Given a bad command, When the GM posts it, Then the GM is told why', async () => {
+    expect(await handleGmLine('!npc silence nobody', deps)).toBe(true);
+    expect(table.notices).toEqual([
+      { kind: 'gm-command', message: expect.stringContaining('nobody') },
+    ]);
+  });
+
+  it('Given the GM silences an NPC, When a player addresses it, Then it does not answer', async () => {
+    await handleGmLine('!npc silence tobin', deps);
+    model.answer(reply('Hello!'));
+    expect(
+      await handlePlayerLine({ character: 'ann', text: 'Tobin, hi', targeted: [] }, deps)
+    ).toBeNull();
+  });
+
+  it('The GM overrules a reply: Given a posted AI reply, When the GM overrules, Then that line is withdrawn', async () => {
+    model.answer(reply('Hello!'));
+    await handlePlayerLine({ character: 'ann', text: 'Tobin, hi', targeted: [] }, deps);
+    await handleGmLine('!npc overrule', deps);
+    expect(table.withdrawn).toEqual([table.lines[0]?.id]);
+    await handleGmLine('!npc overrule', deps);
+    expect(table.withdrawn).toHaveLength(1);
+  });
+
+  it('The GM adds to an NPC: Given an added public fact, When a player next addresses it, Then the model is shown it', async () => {
+    await handleGmLine('!npc fact tobin public The well ran dry yesterday.', deps);
+    await handleGmLine('!npc tell tobin Mention the well.', deps);
+    model.answer(reply('Well is dry.'));
+    await handlePlayerLine({ character: 'ann', text: 'Tobin, any news?', targeted: [] }, deps);
+    expect(model.everythingShown()).toContain('The well ran dry yesterday.');
+    expect(model.everythingShown()).toContain('Mention the well.');
+  });
+});
+
+describe('tickAmbient', () => {
+  it('Given the scene is not running, When the interval passes, Then nothing is posted', async () => {
+    await tickAmbient(deps);
+    expect(table.lines).toEqual([]);
+  });
+
+  it('Ambient lines need no AI: Given a running scene, When ticks pass, Then one prepared line is posted per tick, in rotation, without the model', async () => {
+    await handleGmLine('!npc start', deps);
+    await tickAmbient(deps);
+    await tickAmbient(deps);
+    expect(table.lines.map(l => l.text)).toEqual(['Hesk bangs a pot.', 'Tobin drops a tray.']);
+    expect(model.prompts).toEqual([]);
+  });
+
+  it('Given an NPC in a conversation, silenced or taken back, When a tick comes, Then it posts no ambient line', async () => {
+    await handleGmLine('!npc start', deps);
+    await handleGmLine('!npc takeback cook', deps);
+    model.answer(reply('Hi.'));
+    await handlePlayerLine({ character: 'ann', text: 'Tobin, hi', targeted: [] }, deps);
+    table.lines.length = 0;
+    await tickAmbient(deps);
+    expect(table.lines.map(l => l.text)).toEqual(['Old Ebbert snores.']);
+    clock.advance(61_000);
+    await tickAmbient(deps);
+    expect(table.lines.map(l => l.text)).toEqual(['Old Ebbert snores.', 'Tobin drops a tray.']);
+  });
+});
