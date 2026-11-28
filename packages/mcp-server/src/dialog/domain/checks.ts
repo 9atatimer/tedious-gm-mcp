@@ -85,7 +85,12 @@ export function tierFor(margin: number, policy: OutcomeTierPolicy): OutcomeTier 
 
 /** The guarded facts the NPC holds that this approach can unlock. */
 export function eligibleFacts(pkg: ScenePackage, check: Check): readonly Fact[] {
-  return pkg.facts.filter(f => f.tier === 'guarded' && f.holders.includes(check.npc) && (f.unlock?.approaches ?? []).includes(check.approach));
+  return pkg.facts.filter(
+    f =>
+      f.tier === 'guarded' &&
+      f.holders.includes(check.npc) &&
+      (f.unlock?.approaches ?? []).includes(check.approach)
+  );
 }
 
 /** The GM lets a character repeat a check once more. */
@@ -114,8 +119,20 @@ function bestTier(tiers: readonly OutcomeTier[]): OutcomeTier | undefined {
  * Resolve one check. `margins` holds the game system's margin for each eligible
  * fact, or null where the roll could not be judged for it.
  */
+function notJudged(state: CheckState, unjudged: boolean): CheckResolution {
+  return { judged: false, unjudged, tiers: new Map(), hinted: [], state };
+}
+
+function isJudged(margins: ReadonlyMap<FactId, number | null>, fact: Fact): boolean {
+  return Number.isFinite(margins.get(fact.id));
+}
+
 export function resolveCheck({
-  pkg, check, margins, state, policy,
+  pkg,
+  check,
+  margins,
+  state,
+  policy,
 }: {
   pkg: ScenePackage;
   check: Check;
@@ -123,26 +140,44 @@ export function resolveCheck({
   state: CheckState;
   policy: Policies;
 }): CheckResolution {
-  const notJudged = (unjudged: boolean): CheckResolution => ({ judged: false, unjudged, tiers: new Map(), hinted: [], state });
-  if (isRepeat(state.checksMade, check)) return notJudged(false);
+  if (isRepeat(state.checksMade, check)) return notJudged(state, false);
 
   const eligible = eligibleFacts(pkg, check);
-  const isJudged = (f: Fact) => Number.isFinite(margins.get(f.id));
-  const judgedFacts = eligible.filter(isJudged);
-  if (judgedFacts.length === 0) return notJudged(eligible.length > 0);
-  const someUnjudged = eligible.some(f => !isJudged(f));
+  const judgedFacts = eligible.filter(f => isJudged(margins, f));
+  if (judgedFacts.length === 0) return notJudged(state, eligible.length > 0);
+  const someUnjudged = eligible.some(f => !isJudged(margins, f));
 
-  const tiers = new Map<FactId, OutcomeTier>(judgedFacts.map(f => [f.id, tierFor(margins.get(f.id) as number, policy.tiers)]));
+  const tiers = new Map<FactId, OutcomeTier>(
+    judgedFacts.map(f => [f.id, tierFor(margins.get(f.id) as number, policy.tiers)])
+  );
   let unlocks = state.unlocks;
-  for (const [fact, tier] of tiers) if (tier === 'strong-success' || tier === 'success') unlocks = unlock(unlocks, { character: check.character, fact });
+  for (const [fact, tier] of tiers)
+    if (tier === 'strong-success' || tier === 'success')
+      unlocks = unlock(unlocks, { character: check.character, fact });
   const hinted = [...tiers].filter(([, t]) => t === 'partial').map(([f]) => f);
 
   // Disposition moves once per check: a strong success improves it, a bad failure on every fact worsens it.
   const all = [...tiers.values()];
-  const movingTier = bestTier(all) === 'strong-success' ? 'strong-success' : worstTier(all) === 'bad-failure' && bestTier(all) === 'bad-failure' ? 'bad-failure' : undefined;
-  const disposition = movingTier ? dispositionAfter(state.disposition, movingTier, policy.disposition) : state.disposition;
+  const movingTier =
+    bestTier(all) === 'strong-success'
+      ? 'strong-success'
+      : worstTier(all) === 'bad-failure' && bestTier(all) === 'bad-failure'
+        ? 'bad-failure'
+        : undefined;
+  const disposition = movingTier
+    ? dispositionAfter(state.disposition, movingTier, policy.disposition)
+    : state.disposition;
 
   const key = checkKey(check);
-  const checksMade: ChecksMade = { made: new Set([...state.checksMade.made, key]), allowed: withoutKey(state.checksMade.allowed, key) };
-  return { judged: true, unjudged: someUnjudged, tiers, hinted, state: { unlocks, checksMade, disposition } };
+  const checksMade: ChecksMade = {
+    made: new Set([...state.checksMade.made, key]),
+    allowed: withoutKey(state.checksMade.allowed, key),
+  };
+  return {
+    judged: true,
+    unjudged: someUnjudged,
+    tiers,
+    hinted,
+    state: { unlocks, checksMade, disposition },
+  };
 }

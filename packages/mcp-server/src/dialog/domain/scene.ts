@@ -150,8 +150,8 @@ function holdersOf(knownBy: string[], npcKeys: readonly NpcKey[]): NpcKey[] {
   return knownBy.includes(EVERY_VOICED_NPC) ? [...npcKeys] : knownBy;
 }
 
-function factProblems(raw: any, npcKeys: readonly NpcKey[]): string[] {
-  const id = text(raw?.id) || '(fact with no id)';
+/** Problems every fact can have: id, holders, tier. */
+function basicFactProblems(raw: any, id: string, npcKeys: readonly NpcKey[]): string[] {
   const problems: string[] = [];
   if (!text(raw?.id).trim()) problems.push(`${id}: a fact needs an id`);
   if (strings(raw?.knownBy).length === 0) problems.push(`${id}: a fact needs at least one holder`);
@@ -161,25 +161,44 @@ function factProblems(raw: any, npcKeys: readonly NpcKey[]): string[] {
     if (holder !== EVERY_VOICED_NPC && !npcKeys.includes(holder))
       problems.push(`${id}: holder "${holder}" has no dossier`);
   }
-  if (raw?.tier === 'guarded') {
-    const approaches = strings(raw?.unlock?.approaches);
-    if (approaches.length === 0) problems.push(`${id}: a guarded fact needs at least one approach`);
-    for (const a of approaches)
-      if (!isApproach(a))
-        problems.push(`${id}: approach "${a}" is not one of ${APPROACHES.join(', ')}`);
-    if (raw?.unlock?.difficulty === undefined)
-      problems.push(`${id}: a guarded fact needs a difficulty`);
-    else if (!isDifficulty(raw.unlock.difficulty))
-      problems.push(`${id}: difficulty "${raw.unlock.difficulty}" is not easy, moderate or hard`);
-    if (!text(raw?.hint)) problems.push(`${id}: a guarded fact needs a hint`);
-  }
-  if (raw?.tier === 'guarded' || raw?.tier === 'secret') {
-    const telltales = strings(raw?.telltales);
-    if (telltales.length === 0)
-      problems.push(`${id}: a ${raw.tier} fact needs at least one telltale`);
-    if (telltales.some(t => isBlank(t))) problems.push(`${id}: a telltale is blank`);
-  }
   return problems;
+}
+
+/** Problems only a guarded fact can have: how it is unlocked, and its hint. */
+function guardedFactProblems(raw: any, id: string): string[] {
+  if (raw?.tier !== 'guarded') return [];
+  const problems: string[] = [];
+  const approaches = strings(raw?.unlock?.approaches);
+  if (approaches.length === 0) problems.push(`${id}: a guarded fact needs at least one approach`);
+  for (const a of approaches.filter(x => !isApproach(x))) {
+    problems.push(`${id}: approach "${a}" is not one of ${APPROACHES.join(', ')}`);
+  }
+  if (raw?.unlock?.difficulty === undefined)
+    problems.push(`${id}: a guarded fact needs a difficulty`);
+  else if (!isDifficulty(raw.unlock.difficulty)) {
+    problems.push(`${id}: difficulty "${raw.unlock.difficulty}" is not easy, moderate or hard`);
+  }
+  if (!text(raw?.hint)) problems.push(`${id}: a guarded fact needs a hint`);
+  return problems;
+}
+
+/** Problems a guarded or secret fact's telltales can have. */
+function telltaleProblems(raw: any, id: string): string[] {
+  if (raw?.tier !== 'guarded' && raw?.tier !== 'secret') return [];
+  const telltales = strings(raw?.telltales);
+  return [
+    ...(telltales.length === 0 ? [`${id}: a ${raw.tier} fact needs at least one telltale`] : []),
+    ...(telltales.some(t => isBlank(t)) ? [`${id}: a telltale is blank`] : []),
+  ];
+}
+
+function factProblems(raw: any, npcKeys: readonly NpcKey[]): string[] {
+  const id = text(raw?.id) || '(fact with no id)';
+  return [
+    ...basicFactProblems(raw, id, npcKeys),
+    ...guardedFactProblems(raw, id),
+    ...telltaleProblems(raw, id),
+  ];
 }
 
 function toFact(raw: any, npcKeys: readonly NpcKey[]): Fact {
@@ -216,53 +235,78 @@ function telltaleLeaks(rawFacts: any[], publicTexts: { where: string; text: stri
   return problems;
 }
 
+function listOf(value: unknown): any[] {
+  return Array.isArray(value) ? value : [];
+}
+
+function deflectionProblems(voicedNpcs: readonly VoicedNpc[]): string[] {
+  return voicedNpcs
+    .filter(n => n.deflections.length === 0)
+    .map(n => `${n.key}: a voiced NPC needs at least one deflection`);
+}
+
+function duplicateFactIds(rawFacts: readonly any[]): string[] {
+  const seen = new Set<string>();
+  const problems: string[] = [];
+  for (const id of rawFacts.map(f => text(f?.id))) {
+    if (id && seen.has(id)) problems.push(`${id}: duplicate fact id`);
+    seen.add(id);
+  }
+  return problems;
+}
+
+function spreaderProblems(rawRumours: readonly any[], npcKeys: readonly NpcKey[]): string[] {
+  return rawRumours.flatMap(rumour =>
+    strings(rumour?.spreadBy)
+      .filter(k => !npcKeys.includes(k))
+      .map(k => `${text(rumour?.id)}: spreader "${k}" has no dossier`)
+  );
+}
+
+function ambientProblems(rawAmbient: readonly any[], npcKeys: readonly NpcKey[]): string[] {
+  return rawAmbient
+    .filter(a => !npcKeys.includes(text(a?.npc)))
+    .map(a => `ambient line: NPC "${text(a?.npc)}" has no dossier`);
+}
+
+/** Every text in the package that anyone at the table may hear. */
+function publicTexts(
+  rawFacts: readonly any[],
+  rawRumours: readonly any[],
+  rawAmbient: readonly any[],
+  voicedNpcs: readonly VoicedNpc[]
+): { where: string; text: string }[] {
+  return [
+    ...rawFacts
+      .filter(f => f?.tier === 'public')
+      .map(f => ({ where: text(f?.id), text: text(f?.text) })),
+    ...rawRumours.map(x => ({ where: text(x?.id), text: text(x?.text) })),
+    ...rawAmbient.map((a, i) => ({ where: `ambient line ${i + 1}`, text: text(a?.line) })),
+    ...voicedNpcs.flatMap(n =>
+      n.deflections.map((d, i) => ({ where: `${n.key} deflection ${i + 1}`, text: d }))
+    ),
+  ];
+}
+
 /** Load a scene package from its JSON shape, refusing one that breaks any invariant. */
 export function parseScenePackage(raw: unknown): ScenePackage {
   if (raw === null || typeof raw !== 'object')
     throw new ScenePackageError(['a scene package must be an object']);
   const r = raw as any;
   const npcKeys: NpcKey[] = Object.keys(r?.npcs ?? {});
-  const problems: string[] = [];
-
   const voicedNpcs = npcKeys.map(k => toVoicedNpc(k, r.npcs[k]));
-  for (const npc of voicedNpcs)
-    if (npc.deflections.length === 0)
-      problems.push(`${npc.key}: a voiced NPC needs at least one deflection`);
+  const rawFacts = listOf(r?.facts);
+  const rawRumours = listOf(r?.rumors ?? r?.rumours);
+  const rawAmbient = listOf(r?.ambient);
 
-  const rawFacts: any[] = Array.isArray(r?.facts) ? r.facts : [];
-  for (const f of rawFacts) problems.push(...factProblems(f, npcKeys));
-  const seen = new Set<string>();
-  for (const f of rawFacts) {
-    const id = text(f?.id);
-    if (id && seen.has(id)) problems.push(`${id}: duplicate fact id`);
-    seen.add(id);
-  }
-
-  const rawRumours: any[] = Array.isArray(r?.rumors ?? r?.rumours) ? (r.rumors ?? r.rumours) : [];
-  for (const rumour of rawRumours) {
-    for (const k of strings(rumour?.spreadBy))
-      if (!npcKeys.includes(k))
-        problems.push(`${text(rumour?.id)}: spreader "${k}" has no dossier`);
-  }
-
-  const rawAmbient: any[] = Array.isArray(r?.ambient) ? r.ambient : [];
-  for (const a of rawAmbient)
-    if (!npcKeys.includes(text(a?.npc)))
-      problems.push(`ambient line: NPC "${text(a?.npc)}" has no dossier`);
-
-  problems.push(
-    ...telltaleLeaks(rawFacts, [
-      ...rawFacts
-        .filter(f => f?.tier === 'public')
-        .map(f => ({ where: text(f?.id), text: text(f?.text) })),
-      ...rawRumours.map(x => ({ where: text(x?.id), text: text(x?.text) })),
-      ...rawAmbient.map((a, i) => ({ where: `ambient line ${i + 1}`, text: text(a?.line) })),
-      ...voicedNpcs.flatMap(n =>
-        n.deflections.map((d, i) => ({ where: `${n.key} deflection ${i + 1}`, text: d }))
-      ),
-    ])
-  );
-
+  const problems = [
+    ...deflectionProblems(voicedNpcs),
+    ...rawFacts.flatMap(f => factProblems(f, npcKeys)),
+    ...duplicateFactIds(rawFacts),
+    ...spreaderProblems(rawRumours, npcKeys),
+    ...ambientProblems(rawAmbient, npcKeys),
+    ...telltaleLeaks(rawFacts, publicTexts(rawFacts, rawRumours, rawAmbient, voicedNpcs)),
+  ];
   if (problems.length > 0) throw new ScenePackageError(problems);
 
   return {

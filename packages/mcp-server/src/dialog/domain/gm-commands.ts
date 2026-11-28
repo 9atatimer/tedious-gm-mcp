@@ -97,7 +97,127 @@ function findFact(pkg: ScenePackage, word: string | undefined): FactId | undefin
 
 const error = (message: string): ParsedGmCommand => ({ kind: 'error', message });
 
+/** What a command's words are resolved against. */
+interface Lookup {
+  readonly pkg: ScenePackage;
+  readonly pcs: readonly NamedCharacter[];
+}
+
+/** The words from index `n` on, as one string. */
+function restOf(words: readonly string[], n: number): string {
+  return words.slice(n).join(' ').trim();
+}
+
+function npcOr(
+  look: Lookup,
+  word: string | undefined,
+  then: (npc: NpcKey) => ParsedGmCommand
+): ParsedGmCommand {
+  const npc = findNpc(look.pkg, word);
+  return npc ? then(npc) : error(`no voiced NPC called "${word ?? ''}"`);
+}
+
+function pcOr(
+  look: Lookup,
+  word: string | undefined,
+  then: (pc: CharacterKey) => ParsedGmCommand
+): ParsedGmCommand {
+  const pc = findCharacter(look.pcs, word);
+  return pc ? then(pc) : error(`no player character called "${word ?? ''}"`);
+}
+
+function factOr(
+  look: Lookup,
+  word: string | undefined,
+  then: (fact: FactId) => ParsedGmCommand
+): ParsedGmCommand {
+  const fact = findFact(look.pkg, word);
+  return fact ? then(fact) : error(`no fact "${word ?? ''}"`);
+}
+
+/** The state with one NPC moved to `to`; silencing or taking back also moves its generation on. */
+function withNpc<S extends GmControlledState>(
+  state: S,
+  npc: NpcKey,
+  to: NpcState,
+  bump: boolean
+): S {
+  return {
+    ...state,
+    npcStates: new Map(state.npcStates).set(npc, to),
+    generation: bump
+      ? new Map(state.generation).set(npc, (state.generation.get(npc) ?? 0) + 1)
+      : state.generation,
+  };
+}
+
 // Entry points
+
+/** One command's words after the verb, with the rest of the line from where its free text starts. */
+interface Args {
+  readonly a?: string;
+  readonly b?: string;
+  readonly c?: string;
+  readonly words: readonly string[];
+}
+
+const npcCommand =
+  (kind: 'silence' | 'unsilence' | 'take-back' | 'release') =>
+  (look: Lookup, args: Args): ParsedGmCommand =>
+    npcOr(look, args.a, npc => ({ kind, npc }));
+
+const bareCommand = (kind: 'overrule' | 'start' | 'stop' | 'status') => (): ParsedGmCommand => ({
+  kind,
+});
+
+const lockCommand =
+  (kind: 'unlock' | 'relock') =>
+  (look: Lookup, args: Args): ParsedGmCommand =>
+    pcOr(look, args.a, character => factOr(look, args.b, fact => ({ kind, character, fact })));
+
+function allowCommand(look: Lookup, args: Args): ParsedGmCommand {
+  return pcOr(look, args.a, character =>
+    npcOr(look, args.b, npc => {
+      const approach = APPROACHES.find(x => same(x, args.c ?? ''));
+      return approach
+        ? { kind: 'allow-repeat', character, npc, approach }
+        : error(`"${args.c ?? ''}" is not one of ${APPROACHES.join(', ')}`);
+    })
+  );
+}
+
+function factCommand(look: Lookup, args: Args): ParsedGmCommand {
+  return npcOr(look, args.a, npc => {
+    const tier = FACT_TIERS.find(t => same(t, args.b ?? ''));
+    if (!tier) return error(`"${args.b ?? ''}" is not one of ${FACT_TIERS.join(', ')}`);
+    const text = restOf(args.words, 4);
+    return text ? { kind: 'add-fact', npc, tier, text } : error('the fact has no text');
+  });
+}
+
+function tellCommand(look: Lookup, args: Args): ParsedGmCommand {
+  return npcOr(look, args.a, npc => {
+    const text = restOf(args.words, 3);
+    return text ? { kind: 'add-instruction', npc, text } : error('the instruction has no text');
+  });
+}
+
+/** Each verb the GM may type, and how its words become a command. */
+const VERBS: Readonly<Record<string, (look: Lookup, args: Args) => ParsedGmCommand>> = {
+  silence: npcCommand('silence'),
+  unsilence: npcCommand('unsilence'),
+  takeback: npcCommand('take-back'),
+  release: npcCommand('release'),
+  overrule: bareCommand('overrule'),
+  start: bareCommand('start'),
+  stop: bareCommand('stop'),
+  status: bareCommand('status'),
+  unlock: lockCommand('unlock'),
+  relock: lockCommand('relock'),
+  allow: allowCommand,
+  fact: factCommand,
+  tell: tellCommand,
+};
 
 /** Parse one GM chat line. Null when it is not an `!npc` command. */
 export function parseGmCommand(
@@ -108,88 +228,21 @@ export function parseGmCommand(
   const words = text.trim().split(/\s+/);
   if (words[0]?.toLowerCase() !== PREFIX) return null;
   const [, verb = '', a, b, c] = words;
-  const rest = (n: number) => words.slice(n).join(' ').trim();
-  const npcOr = (word: string | undefined, then: (npc: NpcKey) => ParsedGmCommand) => {
-    const npc = findNpc(pkg, word);
-    return npc ? then(npc) : error(`no voiced NPC called "${word ?? ''}"`);
-  };
-  const pcOr = (word: string | undefined, then: (pc: CharacterKey) => ParsedGmCommand) => {
-    const pc = findCharacter(pcs, word);
-    return pc ? then(pc) : error(`no player character called "${word ?? ''}"`);
-  };
-  const factOr = (word: string | undefined, then: (fact: FactId) => ParsedGmCommand) => {
-    const fact = findFact(pkg, word);
-    return fact ? then(fact) : error(`no fact "${word ?? ''}"`);
-  };
-
-  switch (verb.toLowerCase()) {
-    case 'silence':
-      return npcOr(a, npc => ({ kind: 'silence', npc }));
-    case 'unsilence':
-      return npcOr(a, npc => ({ kind: 'unsilence', npc }));
-    case 'takeback':
-      return npcOr(a, npc => ({ kind: 'take-back', npc }));
-    case 'release':
-      return npcOr(a, npc => ({ kind: 'release', npc }));
-    case 'overrule':
-      return { kind: 'overrule' };
-    case 'start':
-      return { kind: 'start' };
-    case 'stop':
-      return { kind: 'stop' };
-    case 'status':
-      return { kind: 'status' };
-    case 'unlock':
-      return pcOr(a, character => factOr(b, fact => ({ kind: 'unlock', character, fact })));
-    case 'relock':
-      return pcOr(a, character => factOr(b, fact => ({ kind: 'relock', character, fact })));
-    case 'allow':
-      return pcOr(a, character =>
-        npcOr(b, npc => {
-          const approach = APPROACHES.find(x => same(x, c ?? ''));
-          return approach
-            ? { kind: 'allow-repeat', character, npc, approach }
-            : error(`"${c ?? ''}" is not one of ${APPROACHES.join(', ')}`);
-        })
-      );
-    case 'fact':
-      return npcOr(a, npc => {
-        const tier = FACT_TIERS.find(t => same(t, b ?? ''));
-        if (!tier) return error(`"${b ?? ''}" is not one of ${FACT_TIERS.join(', ')}`);
-        return rest(4)
-          ? { kind: 'add-fact', npc, tier, text: rest(4) }
-          : error('the fact has no text');
-      });
-    case 'tell':
-      return npcOr(a, npc =>
-        rest(3)
-          ? { kind: 'add-instruction', npc, text: rest(3) }
-          : error('the instruction has no text')
-      );
-    default:
-      return error(
-        `unknown command "${verb}"; try silence, unsilence, takeback, release, overrule, unlock, relock, allow, fact, tell, start, stop, status`
-      );
-  }
+  const handler = Object.hasOwn(VERBS, verb.toLowerCase()) ? VERBS[verb.toLowerCase()] : undefined;
+  if (!handler) return error(`unknown command "${verb}"; try ${Object.keys(VERBS).join(', ')}`);
+  return handler({ pkg, pcs }, { a, b, c, words });
 }
 
 /** The state after a GM command. Overrule changes no state; the caller withdraws the line. */
 export function applyGmCommand<S extends GmControlledState>(state: S, cmd: GmCommand): S {
-  const withNpc = (npc: NpcKey, to: NpcState, bump: boolean): S => ({
-    ...state,
-    npcStates: new Map(state.npcStates).set(npc, to),
-    generation: bump
-      ? new Map(state.generation).set(npc, (state.generation.get(npc) ?? 0) + 1)
-      : state.generation,
-  });
   switch (cmd.kind) {
     case 'silence':
-      return withNpc(cmd.npc, 'silenced', true);
+      return withNpc(state, cmd.npc, 'silenced', true);
     case 'take-back':
-      return withNpc(cmd.npc, 'taken-back', true);
+      return withNpc(state, cmd.npc, 'taken-back', true);
     case 'unsilence':
     case 'release':
-      return withNpc(cmd.npc, 'speaking', false);
+      return withNpc(state, cmd.npc, 'speaking', false);
     case 'unlock':
       return { ...state, checks: { ...state.checks, unlocks: unlock(state.checks.unlocks, cmd) } };
     case 'relock':

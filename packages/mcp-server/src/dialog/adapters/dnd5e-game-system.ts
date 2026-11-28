@@ -30,7 +30,11 @@ function totalOf(result: unknown): number | null {
 }
 
 export class Dnd5eGameSystem implements GameSystem {
-  constructor(private readonly thresholds: Thresholds = DEFAULT_5E_THRESHOLDS) {}
+  private readonly thresholds: Thresholds;
+
+  constructor(thresholds: Thresholds = DEFAULT_5E_THRESHOLDS) {
+    this.thresholds = thresholds;
+  }
 
   classify(raw: unknown): ClassifiedRoll | null {
     if (!raw || typeof raw !== 'object') return null;

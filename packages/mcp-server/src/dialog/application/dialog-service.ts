@@ -16,6 +16,7 @@ import { containsPhrase } from '../domain/text-match.js';
 import type {
   Clock,
   DialogState,
+  GmNotice,
   DialogStateStore,
   Exchange,
   LanguageModel,
@@ -110,6 +111,14 @@ function dispositionToward(
     : deps.policies.disposition.neutral;
 }
 
+/** Is the NPC still speaking, with no GM silence or take-back since `generation`? */
+function stillSpeaking(state: DialogState, npc: NpcKey, generation: number): boolean {
+  return (
+    (state.npcStates.get(npc) ?? 'speaking') === 'speaking' &&
+    (state.generation.get(npc) ?? 0) === generation
+  );
+}
+
 // Flow
 
 async function askModel(
@@ -163,15 +172,16 @@ function remember(
 
 // Entry points
 
-/** Answer one player line: a checked, in-character reply from the addressed NPC, a deflection, or nothing. */
-export async function handlePlayerLine(line: PlayerLine, deps: DialogDeps): Promise<LineOutcome> {
-  const pkg = await deps.source.load();
-  const npcKey = addressedNpc(pkg, line);
-  const npc = pkg.voicedNpcs.find(n => n.key === npcKey);
+/** The voiced NPC a line is for, if it will answer; escalates secrets and notes taken-back NPCs. */
+async function listeningNpc(
+  line: PlayerLine,
+  pkg: ScenePackage,
+  deps: DialogDeps
+): Promise<VoicedNpc | null> {
+  const npc = pkg.voicedNpcs.find(n => n.key === addressedNpc(pkg, line));
   if (!npc) return null;
-
   const secret = touchedSecret(pkg, line.text);
-  if (secret)
+  if (secret) {
     await deps.table.notifyGm({
       kind: 'escalation',
       npc: npc.key,
@@ -179,10 +189,8 @@ export async function handlePlayerLine(line: PlayerLine, deps: DialogDeps): Prom
       fact: secret.id,
       line: line.text,
     });
-
-  let state = deps.state.get();
-  const npcState = state.npcStates.get(npc.key) ?? 'speaking';
-  if (npcState === 'silenced') return null;
+  }
+  const npcState = deps.state.get().npcStates.get(npc.key) ?? 'speaking';
   if (npcState === 'taken-back') {
     await deps.table.notifyGm({
       kind: 'taken-back-addressed',
@@ -190,18 +198,30 @@ export async function handlePlayerLine(line: PlayerLine, deps: DialogDeps): Prom
       character: line.character,
       line: line.text,
     });
-    return null;
   }
+  return npcState === 'speaking' ? npc : null;
+}
 
+/** What one turn of conversation was built from. */
+interface Turn {
+  readonly key: string;
+  readonly facts: readonly Fact[];
+  readonly hintIds: readonly string[];
+  readonly generation: number;
+  readonly messages: ReturnType<typeof buildPrompt>;
+}
+
+/** Record that the NPC was addressed, and build what the model is shown. */
+function openTurn(line: PlayerLine, pkg: ScenePackage, npc: VoicedNpc, deps: DialogDeps): Turn {
   const key = pairKey(npc.key, line.character);
-  const disposition = dispositionToward(state, npc, line.character, deps);
-  state = {
-    ...state,
-    dispositions: new Map(state.dispositions).set(key, disposition),
-    lastAddressedAt: new Map(state.lastAddressedAt).set(npc.key, deps.clock.now()),
+  const before = deps.state.get();
+  const disposition = dispositionToward(before, npc, line.character, deps);
+  const state = {
+    ...before,
+    dispositions: new Map(before.dispositions).set(key, disposition),
+    lastAddressedAt: new Map(before.lastAddressedAt).set(npc.key, deps.clock.now()),
   };
   deps.state.set(state);
-
   const facts = tellableFacts(pkg, {
     speaker: npc.key,
     character: line.character,
@@ -220,27 +240,73 @@ export async function handlePlayerLine(line: PlayerLine, deps: DialogDeps): Prom
     line: line.text,
     replyLengthCeiling: deps.params.replyLengthCeiling,
   });
+  return { key, facts, hintIds, generation: state.generation.get(npc.key) ?? 0, messages };
+}
 
-  const generation = state.generation.get(npc.key) ?? 0;
-  const result = await askModel(deps, messages);
+/** Tell the GM why there is no reply, then deflect if the NPC is still speaking. */
+async function deflectAfter(
+  notice: GmNotice,
+  npc: VoicedNpc,
+  character: CharacterKey,
+  turn: Turn,
+  deps: DialogDeps,
+  deflection?: string
+): Promise<LineOutcome> {
+  await deps.table.notifyGm(notice);
+  return stillSpeaking(deps.state.get(), npc.key, turn.generation)
+    ? postDeflection(deps, npc, character, deflection)
+    : null;
+}
+
+/** Post a checked reply, publicly or to the one character it tells a guarded fact, and remember it. */
+async function postReply(
+  line: PlayerLine,
+  npc: VoicedNpc,
+  turn: Turn,
+  reply: { utterance: string; factIds: string[] },
+  deps: DialogDeps
+): Promise<LineOutcome> {
+  const id = tellsGuarded(turn.facts, reply.factIds, reply.utterance)
+    ? await deps.table.postPrivate(npc.key, reply.utterance, line.character)
+    : await deps.table.postPublic(npc.key, reply.utterance);
+  const after = remember(
+    deps.state.get(),
+    npc.key,
+    line.character,
+    { character: line.character, said: line.text, replied: reply.utterance },
+    deps.params.memoryTurns
+  );
+  // Clear only the hints this reply was shown; one added while it was written waits for the next.
+  const unshown = (after.hints.get(turn.key) ?? []).filter(h => !turn.hintIds.includes(h));
+  deps.state.set({
+    ...after,
+    aiLines: new Set(after.aiLines).add(id),
+    hints: new Map(after.hints).set(turn.key, unshown),
+  });
+  return { kind: 'reply', npc: npc.key, text: reply.utterance };
+}
+
+/** Answer one player line: a checked, in-character reply from the addressed NPC, a deflection, or nothing. */
+export async function handlePlayerLine(line: PlayerLine, deps: DialogDeps): Promise<LineOutcome> {
+  const pkg = await deps.source.load();
+  const npc = await listeningNpc(line, pkg, deps);
+  if (!npc) return null;
+  const turn = openTurn(line, pkg, npc, deps);
+  const result = await askModel(deps, turn.messages);
 
   // The GM may have silenced or taken back the NPC while it waited; check before every post.
-  const stillSpeaking = () => {
-    const s = deps.state.get();
-    return (
-      (s.npcStates.get(npc.key) ?? 'speaking') === 'speaking' &&
-      (s.generation.get(npc.key) ?? 0) === generation
-    );
-  };
-  if (!stillSpeaking()) return null;
-  const now = deps.state.get();
-
+  if (!stillSpeaking(deps.state.get(), npc.key, turn.generation)) return null;
   const parsed = result.kind === 'ok' ? parseModelReply(result.text) : null;
-  if (!parsed) {
-    await deps.table.notifyGm({ kind: 'ai-unavailable', npc: npc.key, character: line.character });
-    return stillSpeaking() ? postDeflection(deps, npc, line.character) : null;
-  }
+  if (!parsed)
+    return deflectAfter(
+      { kind: 'ai-unavailable', npc: npc.key, character: line.character },
+      npc,
+      line.character,
+      turn,
+      deps
+    );
 
+  const now = deps.state.get();
   const verdict = checkReply({
     pkg,
     speaker: npc.key,
@@ -252,32 +318,13 @@ export async function handlePlayerLine(line: PlayerLine, deps: DialogDeps): Prom
     deflectionIndex: now.deflectionsUsed.get(npc.key) ?? 0,
   });
   if (!verdict.pass) {
-    await deps.table.notifyGm({
+    const notice: GmNotice = {
       kind: 'replaced',
       npc: npc.key,
       character: line.character,
       rule: verdict.rule,
-    });
-    return stillSpeaking() ? postDeflection(deps, npc, line.character, verdict.deflection) : null;
+    };
+    return deflectAfter(notice, npc, line.character, turn, deps, verdict.deflection);
   }
-
-  const id = tellsGuarded(facts, parsed.factIds, parsed.utterance)
-    ? await deps.table.postPrivate(npc.key, parsed.utterance, line.character)
-    : await deps.table.postPublic(npc.key, parsed.utterance);
-
-  const after = remember(
-    deps.state.get(),
-    npc.key,
-    line.character,
-    { character: line.character, said: line.text, replied: parsed.utterance },
-    deps.params.memoryTurns
-  );
-  // Clear only the hints this reply was shown; one added while it was written waits for the next.
-  const unshown = (after.hints.get(key) ?? []).filter(h => !hintIds.includes(h));
-  deps.state.set({
-    ...after,
-    aiLines: new Set(after.aiLines).add(id),
-    hints: new Map(after.hints).set(key, unshown),
-  });
-  return { kind: 'reply', npc: npc.key, text: parsed.utterance };
+  return postReply(line, npc, turn, parsed, deps);
 }
