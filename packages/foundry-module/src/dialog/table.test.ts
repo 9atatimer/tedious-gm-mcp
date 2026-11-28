@@ -285,3 +285,50 @@ describe('overrule', () => {
     expect(table.notices()).toEqual([]);
   });
 });
+
+describe('what the backend reads', () => {
+  function flagged(pkg: unknown) {
+    return {
+      getFlag: (scope: string, key: string) =>
+        scope === Q && key === 'scenePackage' ? pkg : undefined,
+    };
+  }
+
+  it("Given the viewed scene's journal holds a scene package, When the backend asks, Then that package is returned", async () => {
+    const t = fakeTable();
+    t.port.viewedSceneJournal = () => flagged({ scene: 'tavern' });
+    t.port.journals = () => [flagged({ scene: 'other' })];
+    expect(await new DialogTable(t.port).scenePackage()).toEqual({ scene: 'tavern' });
+  });
+
+  it('Given only some other journal holds one, When the backend asks, Then that one is returned, else null', async () => {
+    const t = fakeTable();
+    t.port.journals = () => [flagged(undefined), flagged({ scene: 'other' })];
+    expect(await new DialogTable(t.port).scenePackage()).toEqual({ scene: 'other' });
+    t.port.journals = () => [];
+    expect(await new DialogTable(t.port).scenePackage()).toBeNull();
+  });
+
+  it('Given player-owned characters, When the backend asks, Then each is listed with race and classes', async () => {
+    const t = fakeTable();
+    t.actors.set('pc1', {
+      ...character('pc1', 'Ann', 'ann'),
+      hasPlayerOwner: true,
+      system: { details: { race: { name: 'Elf' } } },
+      items: [
+        { type: 'class', name: 'Rogue' },
+        { type: 'weapon', name: 'Dagger' },
+      ],
+    });
+    t.actors.set('pc2', {
+      ...character('pc2', 'Bo', 'bo'),
+      hasPlayerOwner: true,
+      system: { details: { race: 'Dwarf' } },
+    });
+    t.actors.set('npc1', voiced('npc1', 'Tobin', 'tobin'));
+    expect(await new DialogTable(t.port).playerCharacters()).toEqual([
+      { key: 'pc1', name: 'Ann', race: 'Elf', classes: ['Rogue'] },
+      { key: 'pc2', name: 'Bo', race: 'Dwarf', classes: [] },
+    ]);
+  });
+});
