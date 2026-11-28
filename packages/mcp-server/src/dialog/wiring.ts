@@ -27,7 +27,8 @@ import { describeNotice } from './domain/notices.js';
 import { ConsoleTable } from './adapters/console-table.js';
 import { WebConsole } from './adapters/web-console.js';
 import { randomUUID } from 'node:crypto';
-import type { GmNotice } from './ports.js';
+import type { GmNotice, PlayerCharacters, ScenePackageSource } from './ports.js';
+import type { NoticeDescription } from './domain/notices.js';
 import { OpenAiCompatModel } from './adapters/openai-compat-model.js';
 import {
   type DialogDeps,
@@ -68,6 +69,14 @@ function numberFrom(env: NodeJS.ProcessEnv, name: string, fallback: number): num
   return Number.isFinite(v) && v > 0 ? v : fallback;
 }
 
+/** Words a GM notice with the names in the current scene and at the table. */
+function describerFor(
+  scene: ScenePackageSource,
+  characters: PlayerCharacters
+): (notice: GmNotice) => Promise<NoticeDescription> {
+  return async notice => describeNotice(notice, noticeNames(await scene.load(), characters));
+}
+
 export function startDialog({
   bridge,
   logger,
@@ -89,8 +98,7 @@ export function startDialog({
   const characters = new FoundryPlayerCharacters(query);
   const state = new MemoryStateStore();
   const scene = gmAugmentedSource(new JournalScenePackage(query), state);
-  const describe = async (notice: GmNotice) =>
-    describeNotice(notice, noticeNames(await scene.load(), characters));
+  const describe = describerFor(scene, characters);
   const foundryTable = new FoundryTableGateway(query, describe);
   const consoleOn = env.DIALOG_CONSOLE_PORT !== 'off';
   const consolePort = numberFrom(env, 'DIALOG_CONSOLE_PORT', DEFAULT_CONSOLE_PORT);
