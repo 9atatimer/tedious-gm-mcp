@@ -103,6 +103,19 @@ describe('handleGmLine', () => {
   });
 });
 
+describe('status', () => {
+  it('Given dispositions, unlocks and NPC states, When the GM asks for status, Then one GM notice lists them', async () => {
+    model.answer(reply('Hi.'));
+    await handlePlayerLine({ character: 'ann', text: 'Tobin, hi', targeted: [] }, deps);
+    await handleGmLine('!npc silence cook', deps);
+    await handleGmLine('!npc status', deps);
+    const notice = table.notices.at(-1) as { kind: string; message: string };
+    expect(notice.kind).toBe('gm-command');
+    expect(notice.message).toMatch(/Tobin.*Ann.*neutral/);
+    expect(notice.message).toMatch(/Hesk: silenced/);
+  });
+});
+
 describe('tickAmbient', () => {
   it('Given the scene is not running, When the interval passes, Then nothing is posted', async () => {
     await tickAmbient(deps);
