@@ -12,6 +12,8 @@ export interface OpenAiCompatModelOptions {
   readonly model: string;
   readonly apiKey?: string;
   readonly temperature?: number;
+  /** Ask the endpoint for a JSON object. Off by default: some local models refuse it. */
+  readonly structuredOutput?: boolean;
   /** Injected for tests; defaults to the global `fetch`. */
   readonly fetch?: typeof fetch;
 }
@@ -36,7 +38,7 @@ export class OpenAiCompatModel implements LanguageModel {
         model: this.options.model,
         messages,
         temperature: this.options.temperature ?? 0.7,
-        response_format: { type: 'json_object' },
+        ...(this.options.structuredOutput ? { response_format: { type: 'json_object' } } : {}),
         stream: false,
       }),
     });
