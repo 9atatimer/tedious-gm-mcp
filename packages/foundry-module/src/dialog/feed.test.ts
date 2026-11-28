@@ -162,3 +162,43 @@ describe('rolls', () => {
     expect(f.emit).not.toHaveBeenCalled();
   });
 });
+
+describe('GM commands', () => {
+  it('Given the GM types an !npc command, When it is sent, Then it goes to the backend and is never posted', () => {
+    const f = fakeFeed();
+    expect(f.feed.onChatInput(null, '  !NPC silence tobin ')).toBe(false);
+    expect(f.feed.onChatInput(null, '!npc')).toBe(false);
+    expect(f.emit).toHaveBeenNthCalledWith(1, 'dialog-gm', { text: '!NPC silence tobin' });
+    expect(f.emit).toHaveBeenNthCalledWith(2, 'dialog-gm', { text: '!npc' });
+  });
+
+  it('Given GM chat that only starts like a command, When it is sent, Then it is posted as ordinary chat', () => {
+    const f = fakeFeed();
+    expect(f.feed.onChatInput(null, '!npc, silence tobin')).not.toBe(false);
+    expect(f.feed.onChatInput(null, '!npcs are fun')).not.toBe(false);
+    expect(f.emit).not.toHaveBeenCalled();
+  });
+
+  it('Given ordinary GM chat, When it is sent, Then it is left alone', () => {
+    const f = fakeFeed();
+    expect(f.feed.onChatInput(null, 'Roll initiative.')).not.toBe(false);
+    expect(f.emit).not.toHaveBeenCalled();
+  });
+
+  it('Given a player types !npc, When it is sent, Then it is left alone', () => {
+    const f = fakeFeed({ localIsGm: false });
+    expect(f.feed.onChatInput(null, '!npc silence tobin')).not.toBe(false);
+    expect(f.emit).not.toHaveBeenCalled();
+  });
+
+  it('Given a GM client without the bridge, When it types !npc, Then it is swallowed and the GM is warned', () => {
+    const f = fakeFeed({ bridged: false });
+    expect(f.feed.onChatInput(null, '!npc silence tobin')).toBe(false);
+    expect(f.emit).not.toHaveBeenCalled();
+    expect(f.notify).toHaveBeenCalledWith(
+      'warn',
+      'NPC dialog: this client does not hold the MCP bridge',
+      { permanent: false }
+    );
+  });
+});
