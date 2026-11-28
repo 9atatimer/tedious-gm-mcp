@@ -77,6 +77,11 @@ function served() {
   return { send, commands };
 }
 
+const FRAMING = {
+  'x-frame-options': 'DENY',
+  'content-security-policy': "frame-ancestors 'none'",
+};
+
 const local = { host: '127.0.0.1:31416', 'x-console-token': 'tok' };
 
 describe('WebConsole', () => {
@@ -232,6 +237,20 @@ describe('WebConsole', () => {
     await settle();
     expect(res.status).toBe(204);
     expect(commands).toEqual(['!npc stop']);
+  });
+  it('Given any console response, When it is sent, Then no other page may frame it', async () => {
+    const { console } = make();
+    const page = await console.handle({
+      method: 'GET',
+      path: '/',
+      headers: { host: '127.0.0.1:31416' },
+      body: '',
+    });
+    expect(page.headers).toMatchObject(FRAMING);
+    const { send } = served();
+    const refused = send(new FakeRequest('POST', { host: 'evil.example:31416' }));
+    await settle();
+    expect(refused.headers).toMatchObject(FRAMING);
   });
 });
 
