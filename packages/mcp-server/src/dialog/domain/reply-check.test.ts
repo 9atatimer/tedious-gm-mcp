@@ -87,20 +87,20 @@ describe('checkReply against evasion (PR#50 review)', () => {
 
   it('Given a telltale with doubled spaces, zero-width characters or other casing, When checked, Then it still fails', () => {
     expect(fails('The kitchen  door was open.')).toBe(true);
-    expect(fails('The kitchen​door was open.')).toBe(true);
+    expect(fails('The kitchen\u200bdoor was open.')).toBe(true);
     expect(fails('THE KITCHEN DOOR WAS OPEN.')).toBe(true);
   });
 
   it('Given a telltale with a curly apostrophe, decomposed accents or Cyrillic lookalikes, When checked, Then it still fails', () => {
     const p = parseScenePackage({
       scene: 'T', rumors: [], ambient: [],
-      facts: [{ id: 'S1', tier: 'secret', text: 'x', knownBy: ['cook'], telltales: ["king's seal", 'Café Noir', 'poison'] }],
+      facts: [{ id: 'S1', tier: 'secret', text: 'x', knownBy: ['cook'], telltales: ["king's seal", 'Caf\u00e9 Noir', 'poison'] }],
       npcs: { cook: { deflections: ['No.'] } },
     });
     const f = (text: string) => checkReply({ ...base, pkg: p, reply: { text, factIds: [] } }).pass === false;
-    expect(f('The king’s seal.')).toBe(true);
-    expect(f('At the Café Noir.')).toBe(true);
-    expect(f('A bottle of pоison.')).toBe(true);
+    expect(f('The king\u2019s seal.')).toBe(true);
+    expect(f('At the Cafe\u0301 Noir.')).toBe(true);
+    expect(f('A bottle of p\u043eison.')).toBe(true);
   });
 
   it('Given an inflected telltale or term, When checked, Then it still fails', () => {
@@ -109,7 +109,7 @@ describe('checkReply against evasion (PR#50 review)', () => {
   });
 
   it('Given a reply of only zero-width characters, When checked, Then it is empty', () => {
-    expect(checkReply({ ...base, reply: { text: '​​', factIds: [] } })).toMatchObject({ pass: false, rule: 'is empty' });
+    expect(checkReply({ ...base, reply: { text: '\u200b\u200b', factIds: [] } })).toMatchObject({ pass: false, rule: 'is empty' });
   });
 
   it('Given a reply exactly at the length ceiling, When checked, Then it passes; one over fails', () => {
@@ -149,7 +149,7 @@ describe('checkReply against evasion, second pass (PR#50 re-review)', () => {
   const blocked = (text: string) => checkReply({ ...base, pkg: p, reply: { text, factIds: [] } }).pass === false;
 
   it('Given invisible format or control characters inside a telltale, When checked, Then it still fails', () => {
-    for (const ch of ['‎', '⁢', 'ㅤ', '᠎', '‪', '\u0000']) expect(blocked(`the ki${ch}ng is dead`)).toBe(true);
+    for (const ch of ['\u200e', '\u2062', '\u3164', '\u180e', '\u202a', '\u0000']) expect(blocked(`the ki${ch}ng is dead`)).toBe(true);
   });
 
   it('Given punctuation or hyphens between the words of a telltale, When checked, Then it still fails', () => {
@@ -162,13 +162,13 @@ describe('checkReply against evasion, second pass (PR#50 re-review)', () => {
   });
 
   it('Given Latin letter variants, When checked, Then they fold to the plain letters', () => {
-    expect(blocked('łord of the manor')).toBe(true);
-    expect(blocked('lørd of the manor')).toBe(true);
-    expect(blocked('down the straße')).toBe(true);
+    expect(blocked('\u0142ord of the manor')).toBe(true);
+    expect(blocked('l\u00f8rd of the manor')).toBe(true);
+    expect(blocked('down the stra\u00dfe')).toBe(true);
   });
 
   it('Given letters outside the Latin script, When checked, Then the reply fails', () => {
-    expect(checkReply({ ...base, reply: { text: 'The кing sends regards.', factIds: [] } })).toMatchObject({ pass: false, rule: 'contains letters outside the setting\'s script' });
+    expect(checkReply({ ...base, reply: { text: 'The \u043aing sends regards.', factIds: [] } })).toMatchObject({ pass: false, rule: 'contains letters outside the setting\'s script' });
   });
 
   it('Given narration with emphasis, a comma or an adverb between name and verb, When checked, Then it fails', () => {

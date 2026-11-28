@@ -11,7 +11,7 @@
 
 import { type CharacterKey, type Unlocks, tellableFacts } from './knowledge.js';
 import type { FactId, NpcKey, ScenePackage } from './scene.js';
-import { containsNameThenVerb, containsPhrase, isBlank } from './text-match.js';
+import { containsNameThenVerb, containsPhrase, hasNonLatinLetters, isBlank } from './text-match.js';
 
 // Constants
 
@@ -67,6 +67,7 @@ function nextDeflection(pkg: ScenePackage, speaker: NpcKey, index: number): stri
 function brokenRule(input: ReplyCheckInput): string | null {
   const { pkg, speaker, character, unlocks, reply } = input;
   if (isBlank(reply.text)) return 'is empty';
+  if (hasNonLatinLetters(reply.text)) return "contains letters outside the setting's script";
   const tellable = new Set(tellableFacts(pkg, { speaker, character, unlocks }).map(f => f.id));
   if (reply.factIds.some(id => !tellable.has(id))) return 'names a fact the speaker may not tell';
   const forbiddenTelltales = pkg.facts.filter(f => !tellable.has(f.id)).flatMap(f => f.telltales);
