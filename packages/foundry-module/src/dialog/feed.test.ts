@@ -20,8 +20,6 @@ interface FakeFeed {
   ann: DialogUser;
   bob: DialogUser;
   gm: DialogUser;
-  /** Tokens by scene id, then token id. */
-  scenes: Map<string, Map<string, DialogActor>>;
 }
 
 // Helpers
@@ -41,14 +39,13 @@ function actorOf(id: string, ownerId: string | null, key?: string): DialogActor 
 }
 
 function fakeFeed(
-  options: { localIsGm?: boolean; bridged?: boolean; viewed?: Record<string, string> } = {}
+  options: { localIsGm?: boolean; bridged?: boolean; targets?: DialogActor[] } = {}
 ): FakeFeed {
   const gm = person('gm', true);
   const ann = person('ann', false);
   const bob = person('bob', false);
   const users = new Map([gm, ann, bob].map(u => [u.id, u]));
   const actors = new Map([['pcA', actorOf('pcA', 'ann')]]);
-  const scenes = new Map<string, Map<string, DialogActor>>();
   const local = options.localIsGm === false ? ann : gm;
   const emit = vi.fn();
   const notify = vi.fn();
@@ -56,13 +53,14 @@ function fakeFeed(
     localUser: () => local,
     user: (id: string) => users.get(id),
     actor: (id: string) => actors.get(id),
-    sceneTokenActor: (sceneId: string, tokenId: string) => scenes.get(sceneId)?.get(tokenId),
-    viewedScene: (userId: string) => options.viewed?.[userId],
+    localTargets: () => options.targets ?? [],
+    sceneTokenActor: () => undefined,
+    viewedScene: () => undefined,
     plainText: (html: string) => html.replace(/<[^>]+>/g, '').trim(),
     notify,
   } as unknown as FoundryPort;
   const feed = new DialogFeed(port, emit, () => options.bridged ?? true);
-  return { feed, emit, notify, ann, bob, gm, scenes };
+  return { feed, emit, notify, ann, bob, gm };
 }
 
 function line(author: DialogUser, extra: Partial<DialogChatMessage> = {}): DialogChatMessage {
@@ -205,74 +203,59 @@ describe('GM commands', () => {
   });
 });
 
-describe('targets from the user-activity broadcast', () => {
-  /** Scene s1 holds Tobin (t1) and a crate (t2); scene s2 holds Wren (t9). */
-  function withScenes(options: { viewed?: Record<string, string> } = {}) {
-    const f = fakeFeed(options);
-    f.scenes.set(
-      's1',
-      new Map([
-        ['t1', actorOf('npc1', null, 'tobin')],
-        ['t2', actorOf('crate', null)],
-      ])
-    );
-    f.scenes.set('s2', new Map([['t9', actorOf('npc2', null, 'wren')]]));
-    return f;
+describe('targets stamped by the speaking player', () => {
+  const tobin = actorOf('npc1', null, 'tobin');
+  const crate = actorOf('crate', null);
+
+  function stamped(targets: unknown): Partial<DialogChatMessage> {
+    return { flags: { [Q]: { targets } } };
   }
 
-  function targetedOnNextLine(f: FakeFeed): unknown {
-    f.emit.mockClear();
-    f.feed.onChatMessageCreated(line(f.ann));
-    return (f.emit.mock.calls[0]?.[1] as { targeted?: unknown } | undefined)?.targeted;
-  }
-
-  it("Given a player targets tokens on their scene, When they speak, Then the line carries the voiced NPCs' keys only", () => {
-    const f = withScenes();
-    f.feed.onUserActivity('ann', { sceneId: 's1', targets: ['t1', 't2', 'gone', 7] });
-    expect(targetedOnNextLine(f)).toEqual(['tobin']);
+  it("Given a player targets tokens, When their client creates a message, Then it is stamped with the voiced NPCs' keys only", () => {
+    const f = fakeFeed({ localIsGm: false, targets: [tobin, crate] });
+    const updateSource = vi.fn();
+    f.feed.onChatMessagePreCreate(line(f.ann, { updateSource }));
+    expect(updateSource).toHaveBeenCalledWith({ [`flags.${Q}.targets`]: ['tobin'] });
   });
 
-  it('Given a player on a scene the GM is not viewing, When they roll, Then the roll carries their targets on their scene', () => {
-    const f = withScenes();
-    f.feed.onUserActivity('ann', { sceneId: 's2', targets: ['t9'] });
-    f.feed.onChatMessageCreated(line(f.ann, { rolls: [{ total: 12 }] }));
+  it('Given the GM creates a message, When it is created, Then it is not stamped', () => {
+    const f = fakeFeed({ targets: [tobin] });
+    const updateSource = vi.fn();
+    f.feed.onChatMessagePreCreate(line(f.gm, { updateSource }));
+    expect(updateSource).not.toHaveBeenCalled();
+  });
+
+  it('Given a stamped line, When the bridged GM hears it, Then the line carries the stamped keys that are strings', () => {
+    const f = fakeFeed();
+    f.feed.onChatMessageCreated(line(f.ann, stamped(['tobin', 7])));
+    expect(f.emit).toHaveBeenCalledWith(
+      'dialog-line',
+      expect.objectContaining({ targeted: ['tobin'] })
+    );
+  });
+
+  it('Given a stamped roll, When the bridged GM hears it, Then the roll carries the stamped keys', () => {
+    const f = fakeFeed();
+    f.feed.onChatMessageCreated(line(f.ann, { ...stamped(['wren']), rolls: [{ total: 12 }] }));
     expect(f.emit).toHaveBeenCalledWith(
       'dialog-roll',
       expect.objectContaining({ targeted: ['wren'] })
     );
   });
 
-  it('Given a target change that names no scene, When they speak, Then the scene heard before is used', () => {
-    const f = withScenes();
-    f.feed.onUserActivity('ann', { sceneId: 's1', targets: [] });
-    f.feed.onUserActivity('ann', { cursor: { x: 1, y: 2 } });
-    f.feed.onUserActivity('ann', { targets: ['t1'] });
-    expect(targetedOnNextLine(f)).toEqual(['tobin']);
-  });
-
-  it('Given no scene heard for a player yet, When they speak, Then the scene Foundry says they view is used', () => {
-    const f = withScenes({ viewed: { ann: 's1' } });
-    f.feed.onUserActivity('ann', { targets: ['t1'] });
-    expect(targetedOnNextLine(f)).toEqual(['tobin']);
-  });
-
-  it('Given a player moves to another scene, When they speak, Then their old targets are gone', () => {
-    const f = withScenes();
-    f.feed.onUserActivity('ann', { sceneId: 's1', targets: ['t1'] });
-    f.feed.onUserActivity('ann', { sceneId: 's2' });
-    expect(targetedOnNextLine(f)).toEqual([]);
-  });
-
-  it('Given a player clears their targets, When they speak, Then the line carries none', () => {
-    const f = withScenes();
-    f.feed.onUserActivity('ann', { sceneId: 's1', targets: ['t1'] });
-    f.feed.onUserActivity('ann', { targets: [] });
-    expect(targetedOnNextLine(f)).toEqual([]);
-  });
-
-  it("Given one player's targets, When another player speaks, Then the line carries only the speaker's", () => {
-    const f = withScenes();
-    f.feed.onUserActivity('bob', { sceneId: 's1', targets: ['t1'] });
-    expect(targetedOnNextLine(f)).toEqual([]);
+  it("Given a message with no stamp, When the bridged GM hears it, Then it addresses nobody by target, whatever the GM client's own targets", () => {
+    const f = fakeFeed({ targets: [tobin] });
+    f.feed.onChatMessageCreated(line(f.ann));
+    f.feed.onChatMessageCreated(line(f.ann, stamped('tobin')));
+    expect(f.emit).toHaveBeenNthCalledWith(
+      1,
+      'dialog-line',
+      expect.objectContaining({ targeted: [] })
+    );
+    expect(f.emit).toHaveBeenNthCalledWith(
+      2,
+      'dialog-line',
+      expect.objectContaining({ targeted: [] })
+    );
   });
 });

@@ -1,7 +1,7 @@
 /**
  * The composition root, thinly: it registers every dialog query under the
  * name the backend and the player clients call, and wires the feed to
- * Foundry's chat hooks and the user-activity broadcast. The adapters' own
+ * Foundry's chat hooks. The adapters' own
  * behavior is covered by feed.test.ts and table.test.ts.
  */
 
@@ -57,9 +57,13 @@ describe('composition', () => {
     expect(queries).toHaveProperty(`${Q}.dialogConfirmPrivate`);
   });
 
-  it('Given the module starts, When the feed is wired, Then it hears new chat messages, chat input and user activity', () => {
+  it('Given the module starts, When the feed is wired, Then it stamps and hears chat messages and chat input, and trusts no activity broadcast', () => {
     listenForPlayerLines(vi.fn(), () => true);
-    expect(Object.keys(hooks).sort()).toEqual(['chatMessage', 'createChatMessage']);
-    expect(Object.keys(sockets)).toEqual(['userActivity']);
+    expect(Object.keys(hooks).sort()).toEqual([
+      'chatMessage',
+      'createChatMessage',
+      'preCreateChatMessage',
+    ]);
+    expect(Object.keys(sockets)).toEqual([]);
   });
 });
