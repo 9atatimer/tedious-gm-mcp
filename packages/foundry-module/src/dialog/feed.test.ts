@@ -123,3 +123,42 @@ describe('player chat lines', () => {
     expect(player.emit).not.toHaveBeenCalled();
   });
 });
+
+describe('rolls', () => {
+  it("Given a player's dnd5e skill roll, When the card is posted, Then the roll goes to the backend uninterpreted", () => {
+    const f = fakeFeed();
+    const roll = { toJSON: () => ({ total: 17, formula: '1d20+3' }) };
+    f.feed.onChatMessageCreated(
+      line(f.ann, {
+        content: '',
+        rolls: [roll, { total: 4 }],
+        flags: { dnd5e: { roll: { type: 'skill', skillId: 'per' } } },
+      })
+    );
+    // The module forwards the message's flags and rolls as they are; only the game system reads them.
+    expect(f.emit).toHaveBeenCalledWith('dialog-roll', {
+      character: 'pcA',
+      targeted: [],
+      message: {
+        flags: { dnd5e: { roll: { type: 'skill', skillId: 'per' } } },
+        rolls: [{ total: 17, formula: '1d20+3' }, { total: 4 }],
+      },
+    });
+    expect(f.emit).toHaveBeenCalledTimes(1);
+  });
+
+  it('Given a private roll, When the card is posted, Then it still goes to the backend', () => {
+    const f = fakeFeed();
+    f.feed.onChatMessageCreated(line(f.ann, { rolls: [{ total: 9 }], whisper: ['gm'] }));
+    expect(f.emit).toHaveBeenCalledWith(
+      'dialog-roll',
+      expect.objectContaining({ character: 'pcA' })
+    );
+  });
+
+  it("Given a roll as someone else's character, When the card is posted, Then it is not forwarded", () => {
+    const f = fakeFeed();
+    f.feed.onChatMessageCreated(line(f.bob, { rolls: [{ total: 9 }] }));
+    expect(f.emit).not.toHaveBeenCalled();
+  });
+});
