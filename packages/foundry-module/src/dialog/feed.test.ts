@@ -40,7 +40,9 @@ function actorOf(id: string, ownerId: string | null, key?: string): DialogActor 
   };
 }
 
-function fakeFeed(options: { localIsGm?: boolean; bridged?: boolean } = {}): FakeFeed {
+function fakeFeed(
+  options: { localIsGm?: boolean; bridged?: boolean; viewed?: Record<string, string> } = {}
+): FakeFeed {
   const gm = person('gm', true);
   const ann = person('ann', false);
   const bob = person('bob', false);
@@ -55,7 +57,7 @@ function fakeFeed(options: { localIsGm?: boolean; bridged?: boolean } = {}): Fak
     user: (id: string) => users.get(id),
     actor: (id: string) => actors.get(id),
     sceneTokenActor: (sceneId: string, tokenId: string) => scenes.get(sceneId)?.get(tokenId),
-    viewedScene: () => undefined,
+    viewedScene: (userId: string) => options.viewed?.[userId],
     plainText: (html: string) => html.replace(/<[^>]+>/g, '').trim(),
     notify,
   } as unknown as FoundryPort;
@@ -200,5 +202,77 @@ describe('GM commands', () => {
       'NPC dialog: this client does not hold the MCP bridge',
       { permanent: false }
     );
+  });
+});
+
+describe('targets from the user-activity broadcast', () => {
+  /** Scene s1 holds Tobin (t1) and a crate (t2); scene s2 holds Wren (t9). */
+  function withScenes(options: { viewed?: Record<string, string> } = {}) {
+    const f = fakeFeed(options);
+    f.scenes.set(
+      's1',
+      new Map([
+        ['t1', actorOf('npc1', null, 'tobin')],
+        ['t2', actorOf('crate', null)],
+      ])
+    );
+    f.scenes.set('s2', new Map([['t9', actorOf('npc2', null, 'wren')]]));
+    return f;
+  }
+
+  function targetedOnNextLine(f: FakeFeed): unknown {
+    f.emit.mockClear();
+    f.feed.onChatMessageCreated(line(f.ann));
+    return (f.emit.mock.calls[0]?.[1] as { targeted?: unknown } | undefined)?.targeted;
+  }
+
+  it("Given a player targets tokens on their scene, When they speak, Then the line carries the voiced NPCs' keys only", () => {
+    const f = withScenes();
+    f.feed.onUserActivity('ann', { sceneId: 's1', targets: ['t1', 't2', 'gone', 7] });
+    expect(targetedOnNextLine(f)).toEqual(['tobin']);
+  });
+
+  it('Given a player on a scene the GM is not viewing, When they roll, Then the roll carries their targets on their scene', () => {
+    const f = withScenes();
+    f.feed.onUserActivity('ann', { sceneId: 's2', targets: ['t9'] });
+    f.feed.onChatMessageCreated(line(f.ann, { rolls: [{ total: 12 }] }));
+    expect(f.emit).toHaveBeenCalledWith(
+      'dialog-roll',
+      expect.objectContaining({ targeted: ['wren'] })
+    );
+  });
+
+  it('Given a target change that names no scene, When they speak, Then the scene heard before is used', () => {
+    const f = withScenes();
+    f.feed.onUserActivity('ann', { sceneId: 's1', targets: [] });
+    f.feed.onUserActivity('ann', { cursor: { x: 1, y: 2 } });
+    f.feed.onUserActivity('ann', { targets: ['t1'] });
+    expect(targetedOnNextLine(f)).toEqual(['tobin']);
+  });
+
+  it('Given no scene heard for a player yet, When they speak, Then the scene Foundry says they view is used', () => {
+    const f = withScenes({ viewed: { ann: 's1' } });
+    f.feed.onUserActivity('ann', { targets: ['t1'] });
+    expect(targetedOnNextLine(f)).toEqual(['tobin']);
+  });
+
+  it('Given a player moves to another scene, When they speak, Then their old targets are gone', () => {
+    const f = withScenes();
+    f.feed.onUserActivity('ann', { sceneId: 's1', targets: ['t1'] });
+    f.feed.onUserActivity('ann', { sceneId: 's2' });
+    expect(targetedOnNextLine(f)).toEqual([]);
+  });
+
+  it('Given a player clears their targets, When they speak, Then the line carries none', () => {
+    const f = withScenes();
+    f.feed.onUserActivity('ann', { sceneId: 's1', targets: ['t1'] });
+    f.feed.onUserActivity('ann', { targets: [] });
+    expect(targetedOnNextLine(f)).toEqual([]);
+  });
+
+  it("Given one player's targets, When another player speaks, Then the line carries only the speaker's", () => {
+    const f = withScenes();
+    f.feed.onUserActivity('bob', { sceneId: 's1', targets: ['t1'] });
+    expect(targetedOnNextLine(f)).toEqual([]);
   });
 });
