@@ -163,6 +163,20 @@ export class DialogTable {
     return { success: true };
   }
 
+  /** Overrule: delete the line for everyone; the GM keeps a copy in the notice log and in its chat log. */
+  async withdraw(data: { id: string }): Promise<{ success: boolean }> {
+    const msg = this.port.chatMessage(data.id);
+    if (!msg?.delete) return { success: false };
+    const who = msg.speaker?.alias ?? 'NPC';
+    const text = this.port.plainText(msg.content ?? '');
+    await msg.delete();
+    this.logNotice(`overruled ${who}: "${text}"`);
+    this.port.appendToChatLog(
+      chatLogEntry(who, undefined, text, 'overruled; players no longer see this')
+    );
+    return { success: true };
+  }
+
   /** The GM's recent dialog notices, newest last. */
   notices(): readonly string[] {
     return this.noticeLog;
