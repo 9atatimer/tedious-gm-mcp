@@ -56,8 +56,15 @@ export interface DialogHandle {
   stop(): void;
 }
 
+/** Where the GM console listens: off, on a port, or a setting that names no port. */
+export type ConsolePort =
+  | { readonly kind: 'off' }
+  | { readonly kind: 'port'; readonly port: number }
+  | { readonly kind: 'invalid'; readonly value: string };
+
 const OFF: DialogHandle = { enabled: false, stop: () => {} };
 const DEFAULT_CONSOLE_PORT = 31416;
+const HIGHEST_PORT = 65535;
 
 const SYSTEM_CLOCK: Clock = {
   now: () => Date.now(),
@@ -67,6 +74,20 @@ const SYSTEM_CLOCK: Clock = {
 function numberFrom(env: NodeJS.ProcessEnv, name: string, fallback: number): number {
   const v = Number(env[name]);
   return Number.isFinite(v) && v > 0 ? v : fallback;
+}
+
+/**
+ * The GM console's port from DIALOG_CONSOLE_PORT: 'off', unset for the
+ * default, or a whole number from 1 to 65535. Anything else names no port.
+ */
+export function consolePortFrom(env: NodeJS.ProcessEnv): ConsolePort {
+  const raw = env.DIALOG_CONSOLE_PORT;
+  if (raw === 'off') return { kind: 'off' };
+  if (raw === undefined || raw === '') return { kind: 'port', port: DEFAULT_CONSOLE_PORT };
+  const port = /^[0-9]+$/.test(raw) ? Number(raw) : Number.NaN;
+  return port >= 1 && port <= HIGHEST_PORT
+    ? { kind: 'port', port }
+    : { kind: 'invalid', value: raw };
 }
 
 /** Words a GM notice with the names in the current scene and at the table. */
@@ -100,8 +121,16 @@ export function startDialog({
   const scene = gmAugmentedSource(new JournalScenePackage(query), state);
   const describe = describerFor(scene, characters);
   const foundryTable = new FoundryTableGateway(query, describe);
-  const consoleOn = env.DIALOG_CONSOLE_PORT !== 'off';
-  const consolePort = numberFrom(env, 'DIALOG_CONSOLE_PORT', DEFAULT_CONSOLE_PORT);
+  const consoleAt = consolePortFrom(env);
+  if (consoleAt.kind === 'invalid') {
+    logger.error(
+      'DIALOG_CONSOLE_PORT must be a whole number from 1 to 65535, or off; the GM console stays off',
+      { value: consoleAt.value }
+    );
+  }
+  const consoleOn = consoleAt.kind === 'port';
+  const consolePort = consoleAt.kind === 'port' ? consoleAt.port : DEFAULT_CONSOLE_PORT;
+  const url = `http://127.0.0.1:${consolePort}/`;
   const webConsole = new WebConsole({
     token: randomUUID(),
     port: consolePort,
@@ -189,8 +218,14 @@ export function startDialog({
     );
   }, deps.params.ambientInterval).unref?.();
 
-  const server = consoleOn ? webConsole.listen() : undefined;
-  const url = `http://127.0.0.1:${consolePort}/`;
+  const server = consoleOn
+    ? webConsole.listen(error =>
+        logger.error('The GM console is unavailable; NPC dialog keeps running', {
+          url,
+          error: error.message,
+        })
+      )
+    : undefined;
   logger.info('NPC dialog enabled', { model: modelName, console: server ? url : 'off' });
   return {
     enabled: true,

@@ -8,7 +8,11 @@
  * code that touches node:http.
  */
 
-import { createServer, type Server } from 'node:http';
+import {
+  createServer as createNodeServer,
+  type IncomingMessage,
+  type ServerResponse,
+} from 'node:http';
 import type { GmView } from '../domain/gm-view.js';
 import type { NoticeDescription } from '../domain/notices.js';
 import { consolePage } from './web-console-page.js';
@@ -44,6 +48,18 @@ export interface WebConsoleOptions {
   readonly command: (text: string) => Promise<void>;
 }
 
+/** The part of a node:http server the console uses. */
+export interface ConsoleServer {
+  on(event: 'error', listener: (error: Error) => void): unknown;
+  listen(port: number, host: string): unknown;
+  close(): unknown;
+}
+
+/** Make a server that answers each request with `listener`. */
+export type ServerFactory = (
+  listener: (req: IncomingMessage, res: ServerResponse) => void
+) => ConsoleServer;
+
 // Helpers
 
 const json = (status: number, value: unknown): ConsoleResponse => ({
@@ -66,7 +82,7 @@ function commandText(body: string): string | null {
   }
 }
 
-function readBody(req: import('node:http').IncomingMessage): Promise<string> {
+function readBody(req: IncomingMessage): Promise<string> {
   return new Promise((resolve, reject) => {
     let data = '';
     req.on('data', chunk => {
@@ -124,8 +140,14 @@ export class WebConsole {
     return empty(404);
   }
 
-  /** Serve the console on the loopback interface. */
-  listen(): Server {
+  /**
+   * Serve the console on the loopback interface. Never throws: a server that
+   * cannot listen (the port taken, say) reports through `onError`.
+   */
+  listen(
+    onError: (error: Error) => void,
+    createServer: ServerFactory = createNodeServer
+  ): ConsoleServer {
     const server = createServer(async (req, res) => {
       const out = await this.handle({
         method: req.method ?? 'GET',
@@ -136,7 +158,12 @@ export class WebConsole {
       res.writeHead(out.status, out.type ? { 'content-type': out.type } : {});
       res.end(out.body);
     });
-    server.listen(this.options.port, LOOPBACK);
+    server.on('error', onError);
+    try {
+      server.listen(this.options.port, LOOPBACK);
+    } catch (error) {
+      onError(error instanceof Error ? error : new Error(String(error)));
+    }
     return server;
   }
 }
