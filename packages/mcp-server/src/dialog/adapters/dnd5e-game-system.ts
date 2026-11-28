@@ -4,7 +4,8 @@
  * code that knows what a 5e roll looks like.
  *
  * A raw roll is what the module forwards for a roll card:
- * `{ character, targeted, dnd5e: message.flags.dnd5e, total }`.
+ * `{ character, targeted, message: { flags, rolls } }`, the chat message's
+ * flags and rolls as the module found them.
  */
 
 import type { Approach, Difficulty } from '../domain/scene.js';
@@ -36,16 +37,19 @@ export class Dnd5eGameSystem implements GameSystem {
     const r = raw as {
       character?: unknown;
       targeted?: unknown;
-      dnd5e?: { roll?: { type?: unknown; skillId?: unknown } };
-      total?: unknown;
+      message?: {
+        flags?: { dnd5e?: { roll?: { type?: unknown; skillId?: unknown } } };
+        rolls?: unknown[];
+      };
     };
-    if (typeof r.character !== 'string' || r.dnd5e?.roll?.type !== 'skill') return null;
-    const skill = r.dnd5e.roll.skillId;
+    const card = r.message?.flags?.dnd5e?.roll;
+    if (typeof r.character !== 'string' || card?.type !== 'skill') return null;
+    const skill = card.skillId;
     const approach =
       typeof skill === 'string' && Object.hasOwn(APPROACH_BY_SKILL, skill)
         ? APPROACH_BY_SKILL[skill]
         : undefined;
-    const total = totalOf(r);
+    const total = totalOf(Array.isArray(r.message?.rolls) ? r.message.rolls[0] : undefined);
     if (!approach || total === null) return null;
     const targeted = Array.isArray(r.targeted)
       ? r.targeted.filter((t): t is string => typeof t === 'string')

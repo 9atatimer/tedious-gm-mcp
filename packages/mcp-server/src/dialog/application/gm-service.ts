@@ -75,7 +75,14 @@ export async function handleGmLine(
       await deps.table.notifyGm({ kind: 'gm-command', message: 'there is no AI line to overrule' });
       return true;
     }
-    await deps.table.withdraw(last);
+    const withdrawn = await deps.table.withdraw(last);
+    if (!withdrawn) {
+      await deps.table.notifyGm({
+        kind: 'gm-command',
+        message:
+          "the last AI line was private and stays on its reader's screen; use !npc relock <pc> <fact> to stop the NPC repeating it",
+      });
+    }
     const now = deps.state.get();
     const aiLines = new Set(now.aiLines);
     aiLines.delete(last);
@@ -90,14 +97,12 @@ export async function handleGmLine(
 export async function tickAmbient(
   deps: Pick<DialogDeps, 'source' | 'state' | 'table' | 'clock' | 'params'>
 ): Promise<void> {
+  if (!deps.state.get().running) return;
+  const pkg = await deps.source.load();
+  // Decide from the state as it is now: the GM or a player may have acted during the load.
   const state = deps.state.get();
   if (!state.running) return;
-  const next = nextAmbient(
-    await deps.source.load(),
-    state,
-    deps.clock.now(),
-    deps.params.conversationWindow
-  );
+  const next = nextAmbient(pkg, state, deps.clock.now(), deps.params.conversationWindow);
   if (!next) return;
   deps.state.set({ ...deps.state.get(), ambientPosted: next.cursor });
   await deps.table.postPublic(next.line.npc, next.line.line);

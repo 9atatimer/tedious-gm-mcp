@@ -86,6 +86,16 @@ export async function handleCheck(
       hints: new Map(now.hints).set(key, hints),
     });
   }
+  if (res.judged) {
+    // Every judged check is shown to the GM, so a forged or mistaken roll can be relocked.
+    await deps.table.notifyGm({
+      kind: 'check',
+      npc: npc.key,
+      character: roll.character,
+      approach: roll.approach,
+      outcomes: Object.fromEntries(res.tiers),
+    });
+  }
   if (res.unjudged)
     await deps.table.notifyGm({ kind: 'unjudged-roll', npc: npc.key, character: roll.character });
   return res.tiers;

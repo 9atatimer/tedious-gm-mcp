@@ -52,7 +52,14 @@ export type GmNotice =
     }
   | { readonly kind: 'unjudged-roll'; readonly npc: NpcKey; readonly character: CharacterKey }
   | { readonly kind: 'ai-unavailable'; readonly npc: NpcKey; readonly character: CharacterKey }
-  | { readonly kind: 'gm-command'; readonly message: string };
+  | { readonly kind: 'gm-command'; readonly message: string }
+  | {
+      readonly kind: 'check';
+      readonly npc: NpcKey;
+      readonly character: CharacterKey;
+      readonly approach: Approach;
+      readonly outcomes: Readonly<Record<FactId, string>>;
+    };
 
 export interface ModelMessage {
   readonly role: 'system' | 'user' | 'assistant';
@@ -108,7 +115,8 @@ export interface TableGateway {
   /** A GM-only notice. */
   notifyGm(notice: GmNotice): Promise<void>;
   /** Withdraw a posted line from players' view (an overrule). */
-  withdraw(line: LineId): Promise<void>;
+  /** False when the line cannot be withdrawn (a private line lives only on its reader's screen). */
+  withdraw(line: LineId): Promise<boolean>;
 }
 
 export interface ScenePackageSource {

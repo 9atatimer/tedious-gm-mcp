@@ -22,6 +22,8 @@ interface Notice {
   rule?: string;
   line?: string;
   message?: string;
+  approach?: string;
+  outcomes?: Record<string, string>;
 }
 
 type Emit = (type: string, data: unknown) => void;
@@ -81,6 +83,10 @@ function noticeText(n: Notice): string {
       return `${who} had no answer in time for ${pc}; a deflection was posted`;
     case 'gm-command':
       return `!npc: ${n.message}`;
+    case 'check':
+      return `${pc} tried to ${n.approach} ${who}: ${Object.entries(n.outcomes ?? {})
+        .map(([fact, tier]) => `${fact} ${tier}`)
+        .join(', ')}`;
     default:
       return `${who}: ${n.kind}`;
   }
@@ -273,8 +279,8 @@ export function listenForPlayerLines(emit: Emit, isBridged: () => boolean): void
       emit('dialog-roll', {
         character: speaker.id,
         targeted,
-        dnd5e: msg.flags?.dnd5e,
-        total: msg.rolls[0]?.total,
+        // Uninterpreted: only the backend's game system reads a roll.
+        message: { flags: msg.flags ?? {}, rolls: msg.rolls.map((r: any) => r?.toJSON?.() ?? r) },
       });
       return;
     }
@@ -285,7 +291,7 @@ export function listenForPlayerLines(emit: Emit, isBridged: () => boolean): void
 
   // GM commands: a GM's `!npc ...` line goes to the backend and is never posted.
   Hooks.on('chatMessage', (_log: unknown, message: string) => {
-    if (!(game as any).user?.isGM || !/^\s*!npc\b/i.test(message ?? '')) return undefined;
+    if (!(game as any).user?.isGM || !/^\s*!npc(\s|$)/i.test(message ?? '')) return undefined;
     if (isBridged()) emit('dialog-gm', { text: message.trim() });
     else (ui as any).notifications?.warn('NPC dialog: this client does not hold the MCP bridge');
     return false;

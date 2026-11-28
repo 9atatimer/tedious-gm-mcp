@@ -227,7 +227,19 @@ export function withAdditions(pkg: ScenePackage, additions: Additions): ScenePac
   if (additions.length === 0) return pkg;
   const facts: Fact[] = additions.flatMap((a, i) =>
     a.kind === 'fact'
-      ? [{ id: `GM${i + 1}`, tier: a.tier, text: a.text, holders: [a.npc], telltales: [] }]
+      ? [
+          {
+            id: `GM${i + 1}`,
+            tier: a.tier,
+            text: a.text,
+            holders: [a.npc],
+            telltales: [],
+            // The GM wrote no approaches; any approach may try, at moderate difficulty.
+            ...(a.tier === 'guarded'
+              ? { unlock: { approaches: [...APPROACHES], difficulty: 'moderate' as const } }
+              : {}),
+          },
+        ]
       : []
   );
   return {
