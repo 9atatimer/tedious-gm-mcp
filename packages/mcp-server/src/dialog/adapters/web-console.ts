@@ -23,6 +23,11 @@ const NOTICE_LIMIT = 100;
 const LOOPBACK = '127.0.0.1';
 /** The largest request body the console reads: a command is one line. */
 export const BODY_LIMIT = 64 * 1024;
+/** Every response forbids framing, so no other page can overlay the console's buttons. */
+const FRAMING: Readonly<Record<string, string>> = {
+  'x-frame-options': 'DENY',
+  'content-security-policy': "frame-ancestors 'none'",
+};
 
 // Types
 
@@ -36,6 +41,7 @@ export interface ConsoleRequest {
 export interface ConsoleResponse {
   readonly status: number;
   readonly type?: string;
+  readonly headers: Readonly<Record<string, string>>;
   readonly body: string;
 }
 
@@ -75,9 +81,10 @@ export type ServerFactory = (
 const json = (status: number, value: unknown): ConsoleResponse => ({
   status,
   type: 'application/json',
+  headers: FRAMING,
   body: JSON.stringify(value),
 });
-const empty = (status: number): ConsoleResponse => ({ status, body: '' });
+const empty = (status: number): ConsoleResponse => ({ status, headers: FRAMING, body: '' });
 
 function isLoopbackHost(host: string | undefined, port: number): boolean {
   return host === `${LOOPBACK}:${port}` || host === `localhost:${port}`;
@@ -105,7 +112,7 @@ function headOf(req: IncomingMessage): RequestHead {
 }
 
 function send(res: ServerResponse, out: ConsoleResponse): void {
-  res.writeHead(out.status, out.type ? { 'content-type': out.type } : {});
+  res.writeHead(out.status, { ...out.headers, ...(out.type ? { 'content-type': out.type } : {}) });
   res.end(out.body);
 }
 
@@ -165,6 +172,7 @@ export class WebConsole {
       return {
         status: 200,
         type: 'text/html; charset=utf-8',
+        headers: FRAMING,
         body: consolePage(this.options.token),
       };
     }
