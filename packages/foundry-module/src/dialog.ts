@@ -40,6 +40,12 @@ function voicedKey(actor: any): string | undefined {
   return actor?.getFlag?.(MODULE_ID, 'tavern')?.key;
 }
 
+function targetKeys(user: any): string[] {
+  return [...(user?.targets ?? [])]
+    .map((t: any) => voicedKey(t.actor))
+    .filter((k): k is string => !!k);
+}
+
 function plainText(html: string): string {
   const div = document.createElement('div');
   div.innerHTML = html;
@@ -233,6 +239,14 @@ export function registerPrivateLine(): void {
 
 /** Forward each player's chat line to the backend. Runs on the GM client that holds the bridge. */
 export function listenForPlayerLines(emit: Emit, isBridged: () => boolean): void {
+  // The GM client resolves another user's targets only on the scene the GM is
+  // viewing, so each player's client stamps its own targets on its messages.
+  Hooks.on('preCreateChatMessage', (msg: any) => {
+    const me = (game as any).user;
+    if (!me || me.isGM) return;
+    msg.updateSource({ [`flags.${MODULE_ID}.targets`]: targetKeys(me) });
+  });
+
   Hooks.on('createChatMessage', (msg: any) => {
     if (!(game as any).user?.isGM || !isBridged()) return;
     const author = msg.author ?? (game as any).users.get(msg.user);
@@ -240,9 +254,10 @@ export function listenForPlayerLines(emit: Emit, isBridged: () => boolean): void
     const speaker = (game as any).actors.get(msg.speaker?.actor) ?? author.character;
     if (!speaker || speaker.type !== 'character' || !speaker.testUserPermission?.(author, 'OWNER'))
       return;
-    const targeted = [...(author.targets ?? [])]
-      .map((t: any) => voicedKey(t.actor))
-      .filter((k): k is string => !!k);
+    const stamped = msg.flags?.[MODULE_ID]?.targets;
+    const targeted = Array.isArray(stamped)
+      ? stamped.filter((k: unknown): k is string => typeof k === 'string')
+      : targetKeys(author);
     if ((msg.rolls?.length ?? 0) > 0) {
       // A roll card, even a private one; the backend's game system decides whether it is a check.
       emit('dialog-roll', {
