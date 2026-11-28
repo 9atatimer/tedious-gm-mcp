@@ -5,7 +5,14 @@
  */
 
 import { type ScenePackage, parseScenePackage } from '../domain/scene.js';
-import type { GmNotice, LineId, PlayerCharacter, PlayerCharacters, ScenePackageSource, TableGateway } from '../ports.js';
+import type {
+  GmNotice,
+  LineId,
+  PlayerCharacter,
+  PlayerCharacters,
+  ScenePackageSource,
+  TableGateway,
+} from '../ports.js';
 
 /** Send one query to the Foundry module over the bridge. */
 export type BridgeQuery = (name: string, data?: unknown) => Promise<any>;
@@ -22,19 +29,26 @@ export class FoundryTableGateway implements TableGateway {
   constructor(private readonly query: BridgeQuery) {}
 
   async postPublic(npc: string, text: string): Promise<LineId> {
-    return lineId(await this.query('tedious-gm-mcp.dialogPostPublic', { npc, text }), 'posting a public line');
+    return lineId(
+      await this.query('tedious-gm-mcp.dialogPostPublic', { npc, text }),
+      'posting a public line'
+    );
   }
 
   async postPrivate(npc: string, text: string, to: string): Promise<LineId> {
-    return lineId(await this.query('tedious-gm-mcp.dialogPostPrivate', { npc, text, to }), 'posting a private line');
+    return lineId(
+      await this.query('tedious-gm-mcp.dialogPostPrivate', { npc, text, to }),
+      'posting a private line'
+    );
   }
 
   async notifyGm(notice: GmNotice): Promise<void> {
     await this.query('tedious-gm-mcp.dialogNotifyGm', notice);
   }
 
-  async withdraw(line: LineId): Promise<void> {
-    await this.query('tedious-gm-mcp.dialogWithdraw', { id: line });
+  async withdraw(line: LineId): Promise<boolean> {
+    const answer = await this.query('tedious-gm-mcp.dialogWithdraw', { id: line });
+    return answer?.success === true;
   }
 }
 

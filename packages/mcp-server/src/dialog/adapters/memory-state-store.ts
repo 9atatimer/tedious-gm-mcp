@@ -17,6 +17,9 @@ export const EMPTY_DIALOG_STATE: DialogState = {
   generation: new Map(),
   aiLines: new Set(),
   lastAddressedAt: new Map(),
+  running: false,
+  additions: [],
+  ambientPosted: 0,
 };
 
 export class MemoryStateStore implements DialogStateStore {

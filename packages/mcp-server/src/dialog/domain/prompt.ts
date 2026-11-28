@@ -68,7 +68,16 @@ function systemPrompt(input: PromptInput): string {
     '',
     'Things you have heard people say, which you repeat as hearsay and believe:',
     bullets(input.rumours.map(r => r.text)),
-    ...(input.hints.length > 0 ? ['', 'You may hint at this, but say no more:', bullets(input.hints)] : []),
+    ...(input.hints.length > 0
+      ? ['', 'You may hint at this, but say no more:', bullets(input.hints)]
+      : []),
+    ...(npc.instructions.length > 0
+      ? [
+          '',
+          'Direction for this scene, which you follow without mentioning it:',
+          bullets(npc.instructions),
+        ]
+      : []),
     '',
     'Rules:',
     '- Speak only as yourself, in character, in the setting. Never mention games, dice or anything outside the setting.',
@@ -87,5 +96,9 @@ export function buildPrompt(input: PromptInput): PromptMessage[] {
     { role: 'user' as const, content: e.said },
     { role: 'assistant' as const, content: JSON.stringify({ utterance: e.replied, factIds: [] }) },
   ]);
-  return [{ role: 'system', content: systemPrompt(input) }, ...history, { role: 'user', content: input.line }];
+  return [
+    { role: 'system', content: systemPrompt(input) },
+    ...history,
+    { role: 'user', content: input.line },
+  ];
 }
