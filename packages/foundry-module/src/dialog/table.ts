@@ -10,6 +10,9 @@ import type { DialogActor, FoundryPort } from './foundry.js';
 
 // Constants
 
+const PRIVATE_LINE_QUERY = `${MODULE_ID}.dialogPrivateLine`;
+const PRIVATE_LINE_TIMEOUT_MS = 10000;
+
 const HTML_ESCAPES: Readonly<Record<string, string>> = {
   '&': '&amp;',
   '<': '&lt;',
@@ -26,6 +29,15 @@ export interface Posted {
   error?: string;
 }
 
+/** What the GM client sends a player's client for one private line. */
+export interface PrivateLine {
+  line: string;
+  from: string;
+  speaker: string;
+  img?: string | undefined;
+  text: string;
+}
+
 // Helpers
 
 /** Text made safe to put inside HTML, as content or an attribute value. */
@@ -39,10 +51,26 @@ export function voicedKey(actor: DialogActor | undefined): string | undefined {
   return typeof tavern?.key === 'string' ? tavern.key : undefined;
 }
 
+/** A line for this client's chat log only: speaker, portrait, text and a note. */
+export function chatLogEntry(
+  speaker: string,
+  img: string | undefined,
+  text: string,
+  note: string
+): string {
+  const portrait = img ? `<img src="${escapeHtml(img)}" width="36" height="36" alt="">` : '';
+  return `<header class="message-header flexrow">${portrait}
+    <h4 class="message-sender">${escapeHtml(speaker)}</h4><span class="message-metadata">${escapeHtml(note)}</span></header>
+    <div class="message-content"><p>${escapeHtml(text)}</p></div>`;
+}
+
 // Flow
 
 /** The query handlers the backend calls, bound to one Foundry port. */
 export class DialogTable {
+  /** Private lines this GM client has sent, by line id, so a receiver can confirm them. */
+  private readonly sentPrivate = new Map<string, string>();
+
   constructor(private readonly port: FoundryPort) {}
 
   /** Post a line in public chat, spoken by the voiced NPC. */
@@ -54,6 +82,43 @@ export class DialogTable {
       content: `<p>${escapeHtml(data.text)}</p>`,
     });
     return { id: msg?.id };
+  }
+
+  /**
+   * Send a line to the owners of one character only: never a chat message.
+   * The GM sees it in its own chat log first; each active owner's client is
+   * asked on its own, and the line counts as sent if any of them showed it.
+   */
+  async postPrivate(data: { npc: string; text: string; to: string }): Promise<Posted> {
+    const actor = this.voicedActor(data.npc);
+    const pc = this.port.actor(data.to);
+    if (!actor || !pc) return { error: 'unknown NPC or character' };
+    const line = `private-${this.port.randomId()}`;
+    this.sentPrivate.set(line, data.text);
+    this.port.appendToChatLog(
+      chatLogEntry(actor.name, actor.img, data.text, `privately to ${pc.name}`)
+    );
+    const payload: PrivateLine = {
+      line,
+      from: this.port.localUser()?.id ?? '',
+      speaker: actor.name,
+      img: actor.img,
+      text: data.text,
+    };
+    const owners = this.port
+      .users()
+      .filter(u => !u.isGM && u.active && pc.testUserPermission(u, 'OWNER'));
+    const sent = await Promise.allSettled(
+      owners.map(u => u.query(PRIVATE_LINE_QUERY, payload, { timeout: PRIVATE_LINE_TIMEOUT_MS }))
+    );
+    if (!sent.some(r => r.status === 'fulfilled'))
+      return { error: `no owner of ${pc.name} received the line` };
+    return { id: line };
+  }
+
+  /** Did this GM client send this private line? Any client may ask; it learns only yes or no. */
+  async confirmPrivate(data: { line?: unknown; text?: unknown }): Promise<boolean> {
+    return typeof data?.line === 'string' && this.sentPrivate.get(data.line) === data.text;
   }
 
   private voicedActor(npc: string): DialogActor | undefined {
