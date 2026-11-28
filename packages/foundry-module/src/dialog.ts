@@ -14,16 +14,10 @@ import { MODULE_ID } from './constants.js';
 
 // Types
 
-interface Notice {
-  kind: string;
-  npc?: string;
-  character?: string;
-  fact?: string;
-  rule?: string;
-  line?: string;
-  message?: string;
-  approach?: string;
-  outcomes?: Record<string, string>;
+/** A GM notice, worded by the backend. */
+interface WordedNotice {
+  text: string;
+  urgent: boolean;
 }
 
 type Emit = (type: string, data: unknown) => void;
@@ -63,33 +57,6 @@ function escapeHtml(text: string): string {
 function speakerFor(actor: any): any {
   const token = (game as any).scenes?.viewed?.tokens?.find((t: any) => t.actorId === actor.id);
   return ChatMessage.getSpeaker({ actor, ...(token ? { token } : {}) } as any);
-}
-
-function noticeText(n: Notice): string {
-  const who = n.npc ? (voicedActor(n.npc)?.name ?? n.npc) : 'NPC';
-  const pc = n.character
-    ? ((game as any).actors.get(n.character)?.name ?? n.character)
-    : 'a player';
-  switch (n.kind) {
-    case 'escalation':
-      return `${pc} asked ${who} about secret ${n.fact}: "${n.line}"`;
-    case 'replaced':
-      return `${who}'s reply to ${pc} was replaced: it ${n.rule}`;
-    case 'taken-back-addressed':
-      return `${pc} spoke to ${who}, whom you have taken back: "${n.line}"`;
-    case 'unjudged-roll':
-      return `${pc}'s roll against ${who} could not be judged`;
-    case 'ai-unavailable':
-      return `${who} had no answer in time for ${pc}; a deflection was posted`;
-    case 'gm-command':
-      return `!npc: ${n.message}`;
-    case 'check':
-      return `${pc} tried to ${n.approach} ${who}: ${Object.entries(n.outcomes ?? {})
-        .map(([fact, tier]) => `${fact} ${tier}`)
-        .join(', ')}`;
-    default:
-      return `${who}: ${n.kind}`;
-  }
 }
 
 /** Show a line in this client's chat log only. It is never saved, so no other client receives it. */
@@ -169,13 +136,10 @@ function logNotice(text: string): void {
   if (noticeLog.length > NOTICE_LOG_LIMIT) noticeLog.shift();
 }
 
-async function dialogNotifyGm(notice: Notice): Promise<{ success: true }> {
-  const text = noticeText(notice);
-  logNotice(text);
-  const level = notice.kind === 'escalation' ? 'warn' : 'info';
-  (ui as any).notifications?.[level](`NPC dialog: ${text}`, {
-    permanent: notice.kind === 'escalation' || notice.kind === 'gm-command',
-  });
+async function dialogNotifyGm(notice: WordedNotice): Promise<{ success: true }> {
+  logNotice(notice.text);
+  const level = notice.urgent ? 'warn' : 'info';
+  (ui as any).notifications?.[level](`NPC dialog: ${notice.text}`, { permanent: notice.urgent });
   return { success: true };
 }
 
