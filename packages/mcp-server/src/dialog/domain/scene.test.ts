@@ -95,3 +95,36 @@ describe('parseScenePackage', () => {
     expect(problems).toContainEqual(expect.stringMatching(/R01.*ghost/));
   });
 });
+
+describe('parseScenePackage invariants added in PR#50 review', () => {
+  it('Given duplicate or missing fact ids, When loaded, Then each is refused', () => {
+    const raw = validRaw();
+    raw.facts.push({ ...raw.facts[2], id: 'F01' });
+    raw.facts.push({ tier: 'public', text: 'x', knownBy: ['cook'] });
+    const problems = refusalOf(raw);
+    expect(problems).toContainEqual(expect.stringMatching(/F01.*duplicate/));
+    expect(problems).toContainEqual(expect.stringMatching(/no id/));
+  });
+
+  it('Given a blank telltale, When loaded, Then it is refused', () => {
+    const raw = validRaw();
+    raw.facts[2].telltales = ['  '];
+    expect(refusalOf(raw)).toContainEqual(expect.stringMatching(/F03.*telltale/));
+  });
+
+  it('Given a fact with no holders, When loaded, Then it is refused', () => {
+    const raw = validRaw();
+    raw.facts[0].knownBy = [];
+    expect(refusalOf(raw)).toContainEqual(expect.stringMatching(/F01.*holder/));
+  });
+
+  it('Given a telltale that appears in a public fact, rumour or ambient line, When loaded, Then it is refused naming both', () => {
+    const raw = validRaw();
+    raw.facts[0].text = 'The inn is old; a thief once stayed.';
+    expect(refusalOf(raw)).toContainEqual(expect.stringMatching(/F02.*thief.*F01/));
+  });
+
+  it('Given null or a non-object, When loaded, Then it is refused as a scene package', () => {
+    expect(() => parseScenePackage(null)).toThrow(ScenePackageError);
+  });
+});

@@ -56,3 +56,11 @@ describe('tellableFacts', () => {
     expect(ids(tellableFacts(pkg, { speaker: 'cook', character: 'ann', unlocks: u }))).not.toContain('G1');
   });
 });
+
+describe('Disposition never changes what may be told', () => {
+  it('Given any disposition, When tellable facts are computed, Then they depend only on speaker, character and unlocks', () => {
+    // tellableFacts takes no disposition: the facts offered cannot vary with it.
+    expect(tellableFacts.length).toBe(2);
+    expect(ids(tellableFacts(pkg, { speaker: 'cook', character: 'ann', unlocks: NO_UNLOCKS }))).toEqual(['P1', 'P2']);
+  });
+});

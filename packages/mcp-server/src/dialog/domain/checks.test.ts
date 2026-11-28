@@ -110,3 +110,29 @@ describe('disposition', () => {
     expect(cleric).toBeGreaterThan(fighter);
   });
 });
+
+describe('checks and disposition edge cases (PR#50 review)', () => {
+  it('Given a NaN or infinite margin, When resolved, Then that fact is unjudged and nothing moves', () => {
+    const r = resolveCheck({ pkg, check, margins: new Map([['G1', Number.NaN], ['G2', Number.POSITIVE_INFINITY]]), state: start, policy });
+    expect(r.judged).toBe(false);
+    expect(r.unjudged).toBe(true);
+    expect(r.state.unlocks.size).toBe(0);
+    expect(r.state.disposition).toBe(0);
+  });
+
+  it('A check with the wrong approach unlocks nothing: Given G3 names only intimidate, When a persuade check succeeds strongly, Then G3 stays locked', () => {
+    const r = resolveCheck({ pkg, check, margins: new Map([['G1', 9], ['G2', 9], ['G3', 9]]), state: start, policy });
+    expect(isUnlocked(r.state.unlocks, { character: 'ann', fact: 'G3' })).toBe(false);
+  });
+
+  it('Disposition never leaves its range: Given the top of the range, When a strong success would raise it, Then it stays at the top', () => {
+    const { max } = DEFAULT_DISPOSITION_POLICY.range;
+    const r = resolveCheck({ pkg, check, margins: new Map([['G1', 9], ['G2', 9]]), state: { ...start, disposition: max }, policy });
+    expect(r.state.disposition).toBe(max);
+  });
+
+  it('Given an attitude named like an object property, When the starting disposition is computed, Then it counts as zero', () => {
+    const npc = { ...pkg.voicedNpcs[0]!, biases: [{ toward: 'race:human', attitude: 'constructor', why: '' }] };
+    expect(startingDisposition(npc, { race: 'Human', classes: [], factions: [] }, DEFAULT_DISPOSITION_POLICY)).toBe(0);
+  });
+});

@@ -80,3 +80,62 @@ describe('checkReply', () => {
     expect(checkReply({ ...base, reply: { text: '   ', factIds: [] } })).toMatchObject({ pass: false, rule: 'is empty' });
   });
 });
+
+describe('checkReply against evasion (PR#50 review)', () => {
+  const locked = { ...base, reply: { text: '', factIds: [] as string[] } };
+  const fails = (text: string) => checkReply({ ...locked, reply: { text, factIds: [] } }).pass === false;
+
+  it('Given a telltale with doubled spaces, zero-width characters or other casing, When checked, Then it still fails', () => {
+    expect(fails('The kitchen  door was open.')).toBe(true);
+    expect(fails('The kitchen​door was open.')).toBe(true);
+    expect(fails('THE KITCHEN DOOR WAS OPEN.')).toBe(true);
+  });
+
+  it('Given a telltale with a curly apostrophe, decomposed accents or Cyrillic lookalikes, When checked, Then it still fails', () => {
+    const p = parseScenePackage({
+      scene: 'T', rumors: [], ambient: [],
+      facts: [{ id: 'S1', tier: 'secret', text: 'x', knownBy: ['cook'], telltales: ["king's seal", 'Café Noir', 'poison'] }],
+      npcs: { cook: { deflections: ['No.'] } },
+    });
+    const f = (text: string) => checkReply({ ...base, pkg: p, reply: { text, factIds: [] } }).pass === false;
+    expect(f('The king’s seal.')).toBe(true);
+    expect(f('At the Café Noir.')).toBe(true);
+    expect(f('A bottle of pоison.')).toBe(true);
+  });
+
+  it('Given an inflected telltale or term, When checked, Then it still fails', () => {
+    expect(fails('Someone used the kitchen doors.')).toBe(true);
+    expect(fails('Fetch the computers.')).toBe(true);
+  });
+
+  it('Given a reply of only zero-width characters, When checked, Then it is empty', () => {
+    expect(checkReply({ ...base, reply: { text: '​​', factIds: [] } })).toMatchObject({ pass: false, rule: 'is empty' });
+  });
+
+  it('Given a reply exactly at the length ceiling, When checked, Then it passes; one over fails', () => {
+    expect(checkReply({ ...base, replyLengthCeiling: 5, reply: { text: 'Stew!', factIds: [] } }).pass).toBe(true);
+    expect(checkReply({ ...base, replyLengthCeiling: 4, reply: { text: 'Stew!', factIds: [] } })).toMatchObject({ rule: 'is over the reply-length bound' });
+  });
+
+  it('Given a non-finite length ceiling, When checked, Then the reply fails closed', () => {
+    expect(checkReply({ ...base, replyLengthCeiling: Number.NaN, reply: { text: 'Stew.', factIds: [] } }).pass).toBe(false);
+  });
+
+  it('Given a secret telltale and no claimed ids, When checked, Then it fails for the telltale rule', () => {
+    expect(checkReply({ ...base, reply: { text: 'Sable paid the thief.', factIds: [] } })).toMatchObject({ rule: 'contains a telltale of a fact the speaker may not tell' });
+  });
+
+  it('Given narration of a character by surname or with an unlisted verb, When checked, Then it fails', () => {
+    const named = { ...base, playerCharacterNames: ['Aldric Stormborn'] };
+    expect(checkReply({ ...named, reply: { text: 'Stormborn nods slowly.', factIds: [] } }).pass).toBe(false);
+    expect(checkReply({ ...named, reply: { text: 'Aldric whispers a curse.', factIds: [] } }).pass).toBe(false);
+  });
+
+  it('Given an NPC recalling what a character said earlier, When checked, Then it passes', () => {
+    expect(checkReply({ ...base, reply: { text: 'Ann asked me that earlier.', factIds: [] } }).pass).toBe(true);
+  });
+
+  it('Given a negative deflection index, When a deflection is chosen, Then it is still one of the NPC\'s deflections', () => {
+    expect(checkReply({ ...base, deflectionIndex: -1, reply: { text: 'Sable paid the thief.', factIds: [] } })).toMatchObject({ deflection: 'Ask someone else.' });
+  });
+});
