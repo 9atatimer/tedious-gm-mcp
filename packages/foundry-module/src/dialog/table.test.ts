@@ -109,3 +109,56 @@ describe('posting as an NPC', () => {
     expect(t.posted).toEqual([]);
   });
 });
+
+describe('private lines, sent', () => {
+  function withParty() {
+    const t = fakeTable();
+    t.actors.set('npc1', voiced('npc1', 'Tobin', 'tobin'));
+    t.actors.set('pc1', character('pc1', 'Ann', 'ann'));
+    const ann = fakeUser('ann', false, { query: vi.fn(async () => ({ shown: true })) });
+    const away = fakeUser('ann2', false, { active: false });
+    t.users.set('ann', ann).set('ann2', away);
+    return { t, ann, away };
+  }
+
+  it("Given an owner online, When the backend sends a private line, Then the GM sees it locally and only the character's owner is asked to show it", async () => {
+    const { t, ann, away } = withParty();
+    const table = new DialogTable(t.port);
+    const out = await table.postPrivate({ npc: 'tobin', text: 'Psst <b>.', to: 'pc1' });
+    expect(out.id).toMatch(/^private-/);
+    expect(t.posted).toEqual([]);
+    expect(t.chatLog).toHaveLength(1);
+    expect(t.chatLog[0]).toContain('Psst &lt;b&gt;.');
+    expect(t.chatLog[0]).toContain('privately to Ann');
+    expect(ann.query).toHaveBeenCalledWith(
+      `${Q}.dialogPrivateLine`,
+      { line: out.id, from: 'gm', speaker: 'Tobin', img: 'npc1.png', text: 'Psst <b>.' },
+      { timeout: 10000 }
+    );
+    expect(away.query).not.toHaveBeenCalled();
+    expect(await table.confirmPrivate({ line: out.id!, text: 'Psst <b>.' })).toBe(true);
+    expect(await table.confirmPrivate({ line: out.id!, text: 'Something else.' })).toBe(false);
+  });
+
+  it('Given no owner receives it, When the backend sends a private line, Then it gets an error', async () => {
+    const { t, ann } = withParty();
+    (ann.query as ReturnType<typeof vi.fn>).mockRejectedValue(new Error('timeout'));
+    const out = await new DialogTable(t.port).postPrivate({
+      npc: 'tobin',
+      text: 'Psst.',
+      to: 'pc1',
+    });
+    expect(out.error).toMatch(/no owner of Ann/);
+  });
+
+  it('Given an unknown character, When the backend sends a private line, Then it gets an error and nothing is shown', async () => {
+    const { t } = withParty();
+    const out = await new DialogTable(t.port).postPrivate({
+      npc: 'tobin',
+      text: 'Psst.',
+      to: 'pc9',
+    });
+    expect(out.error).toBeTruthy();
+    expect(t.chatLog).toEqual([]);
+  });
+});
