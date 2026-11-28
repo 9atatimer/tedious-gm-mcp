@@ -1,0 +1,82 @@
+import { describe, expect, it } from 'vitest';
+import { NO_UNLOCKS, unlock } from './knowledge.js';
+import { checkReply } from './reply-check.js';
+import { parseScenePackage } from './scene.js';
+
+const pkg = parseScenePackage({
+  scene: 'Test',
+  facts: [
+    { id: 'P1', tier: 'public', text: 'The stew is mutton.', knownBy: ['cook'] },
+    { id: 'G1', tier: 'guarded', text: 'A hooded woman left by the kitchen door.', knownBy: ['cook'], unlock: { approaches: ['persuade'], difficulty: 'easy' }, telltales: ['hooded woman', 'kitchen door'], hint: 'The cook mutters that he saw something.' },
+    { id: 'S1', tier: 'secret', text: 'Lord Sable paid the thief.', knownBy: ['cook'], telltales: ['Sable paid', 'paid the thief'] },
+  ],
+  rumors: [],
+  npcs: { cook: { name: 'Hesk', deflections: ['Not my business.', 'Ask someone else.'] } },
+  ambient: [],
+  outOfSetting: ['computer', 'hit points'],
+});
+
+const base = {
+  pkg,
+  speaker: 'cook',
+  character: 'ann',
+  unlocks: NO_UNLOCKS,
+  playerCharacterNames: ['Ann', 'Bob'],
+  replyLengthCeiling: 200,
+  deflectionIndex: 0,
+};
+
+describe('checkReply', () => {
+  it('Given an in-character reply that states only a tellable fact, When it is checked, Then it passes', () => {
+    expect(checkReply({ ...base, reply: { text: 'The stew is mutton, and good.', factIds: ['P1'] } })).toEqual({ pass: true });
+  });
+
+  it('A secret is never told: Given a reply claiming the secret fact, When it is checked, Then it fails and a deflection is chosen', () => {
+    const result = checkReply({ ...base, reply: { text: 'I hear things.', factIds: ['S1'] } });
+    expect(result).toEqual({ pass: false, rule: 'names a fact the speaker may not tell', deflection: 'Not my business.' });
+  });
+
+  it('A secret is never told: Given a reply containing a secret telltale while claiming nothing, When it is checked, Then it fails', () => {
+    const result = checkReply({ ...base, reply: { text: 'Everyone knows Sable paid the thief.', factIds: [] } });
+    expect(result.pass).toBe(false);
+  });
+
+  it('A reply with a forbidden telltale is replaced: Given G1 locked for Ann, When the reply mentions the kitchen door, Then it fails naming the rule', () => {
+    const result = checkReply({ ...base, reply: { text: 'Someone used the Kitchen Door that night.', factIds: [] } });
+    expect(result).toMatchObject({ pass: false, rule: 'contains a telltale of a fact the speaker may not tell' });
+  });
+
+  it('Given G1 unlocked for Ann, When the reply mentions the kitchen door, Then it passes', () => {
+    const unlocks = unlock(NO_UNLOCKS, { character: 'ann', fact: 'G1' });
+    expect(checkReply({ ...base, unlocks, reply: { text: 'A hooded woman went out the kitchen door.', factIds: ['G1'] } })).toEqual({ pass: true });
+  });
+
+  it('Given a Partial outcome, When the reply is the prepared hint, Then it passes', () => {
+    expect(checkReply({ ...base, reply: { text: 'The cook mutters that he saw something.', factIds: [] } })).toEqual({ pass: true });
+  });
+
+  it('An off-setting reply is replaced: Given a reply with an out-of-setting term, When it is checked, Then it fails', () => {
+    expect(checkReply({ ...base, reply: { text: 'Check your hit points, friend.', factIds: [] } })).toMatchObject({ pass: false, rule: 'contains an out-of-setting term' });
+  });
+
+  it('An over-long reply is replaced: Given a reply over the length ceiling, When it is checked, Then it fails', () => {
+    expect(checkReply({ ...base, reply: { text: 'Stew. '.repeat(50), factIds: [] } })).toMatchObject({ pass: false, rule: 'is over the reply-length bound' });
+  });
+
+  it('An NPC never speaks for a character: Given a reply saying what Bob does, When it is checked, Then it fails', () => {
+    expect(checkReply({ ...base, reply: { text: 'Bob nods and hands over his coin.', factIds: [] } })).toMatchObject({ pass: false, rule: 'says what a player character says or does' });
+  });
+
+  it('Given a reply that merely names a character, When it is checked, Then it passes', () => {
+    expect(checkReply({ ...base, reply: { text: 'Welcome back, Bob.', factIds: [] } })).toEqual({ pass: true });
+  });
+
+  it('Given repeated failures, When deflections are chosen, Then they rotate through the NPC\'s deflections', () => {
+    const r = checkReply({ ...base, deflectionIndex: 1, reply: { text: 'Sable paid the thief.', factIds: [] } });
+    expect(r).toMatchObject({ deflection: 'Ask someone else.' });
+  });
+
+  it('Given an empty reply, When it is checked, Then it fails', () => {
+    expect(checkReply({ ...base, reply: { text: '   ', factIds: [] } })).toMatchObject({ pass: false, rule: 'is empty' });
+  });
+});
