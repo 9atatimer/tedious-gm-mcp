@@ -7,10 +7,21 @@
  * DIALOG_MODEL_ENDPOINT and DIALOG_MODEL.
  */
 
-import { FoundryPlayerCharacters, FoundryTableGateway, JournalScenePackage } from './adapters/foundry-adapters.js';
+import {
+  FoundryPlayerCharacters,
+  FoundryTableGateway,
+  JournalScenePackage,
+} from './adapters/foundry-adapters.js';
+import { Dnd5eGameSystem } from './adapters/dnd5e-game-system.js';
 import { MemoryStateStore } from './adapters/memory-state-store.js';
+import { handleCheck } from './application/check-service.js';
+import { gmAugmentedSource, handleGmLine, tickAmbient } from './application/gm-service.js';
 import { OpenAiCompatModel } from './adapters/openai-compat-model.js';
-import { type DialogDeps, type PlayerLine, handlePlayerLine } from './application/dialog-service.js';
+import {
+  type DialogDeps,
+  type PlayerLine,
+  handlePlayerLine,
+} from './application/dialog-service.js';
 import { DEFAULT_DISPOSITION_POLICY } from './domain/disposition.js';
 import type { Clock } from './ports.js';
 
@@ -38,7 +49,15 @@ function numberFrom(env: NodeJS.ProcessEnv, name: string, fallback: number): num
   return Number.isFinite(v) && v > 0 ? v : fallback;
 }
 
-export function startDialog({ bridge, logger, env }: { bridge: DialogBridge; logger: DialogLogger; env: NodeJS.ProcessEnv }): DialogHandle {
+export function startDialog({
+  bridge,
+  logger,
+  env,
+}: {
+  bridge: DialogBridge;
+  logger: DialogLogger;
+  env: NodeJS.ProcessEnv;
+}): DialogHandle {
   if (env.DIALOG_ENABLED !== 'true') return { enabled: false };
   const endpoint = env.DIALOG_MODEL_ENDPOINT;
   const modelName = env.DIALOG_MODEL;
@@ -49,6 +68,7 @@ export function startDialog({ bridge, logger, env }: { bridge: DialogBridge; log
 
   const query = (name: string, data?: unknown) => bridge.query(name, data);
   const characters = new FoundryPlayerCharacters(query);
+  const state = new MemoryStateStore();
   const deps: DialogDeps = {
     model: new OpenAiCompatModel({
       endpoint,
@@ -57,11 +77,14 @@ export function startDialog({ bridge, logger, env }: { bridge: DialogBridge; log
       structuredOutput: env.DIALOG_MODEL_STRUCTURED === 'true',
     }),
     table: new FoundryTableGateway(query),
-    state: new MemoryStateStore(),
+    state,
     clock: SYSTEM_CLOCK,
-    source: new JournalScenePackage(query),
+    source: gmAugmentedSource(new JournalScenePackage(query), state),
     characters,
-    policies: { tiers: { strongAt: 5, successAt: 0, partialAt: -4, badAt: -10 }, disposition: DEFAULT_DISPOSITION_POLICY },
+    policies: {
+      tiers: { strongAt: 5, successAt: 0, partialAt: -4, badAt: -10 },
+      disposition: DEFAULT_DISPOSITION_POLICY,
+    },
     params: {
       replyLengthCeiling: numberFrom(env, 'DIALOG_REPLY_LENGTH', 400),
       responseTimeCeiling: numberFrom(env, 'DIALOG_RESPONSE_TIME_MS', 45000),
@@ -77,9 +100,47 @@ export function startDialog({ bridge, logger, env }: { bridge: DialogBridge; log
       const outcome = await handlePlayerLine(data as PlayerLine, deps);
       logger.info('Dialog line handled', { outcome: outcome?.kind ?? 'none', npc: outcome?.npc });
     } catch (error) {
-      logger.error('Dialog line failed', { error: error instanceof Error ? error.message : String(error) });
+      logger.error('Dialog line failed', {
+        error: error instanceof Error ? error.message : String(error),
+      });
     }
   });
+
+  const game = new Dnd5eGameSystem();
+  bridge.onMessage('dialog-roll', async data => {
+    try {
+      await characters.refresh();
+      const tiers = await handleCheck(data, { ...deps, game });
+      logger.info('Dialog roll handled', { tiers: tiers ? Object.fromEntries(tiers) : null });
+    } catch (error) {
+      logger.error('Dialog roll failed', {
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+  });
+
+  bridge.onMessage('dialog-gm', async data => {
+    try {
+      await characters.refresh();
+      const text =
+        typeof (data as { text?: unknown })?.text === 'string'
+          ? (data as { text: string }).text
+          : '';
+      await handleGmLine(text, deps);
+    } catch (error) {
+      logger.error('Dialog GM line failed', {
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+  });
+
+  setInterval(() => {
+    tickAmbient(deps).catch(error =>
+      logger.error('Ambient line failed', {
+        error: error instanceof Error ? error.message : String(error),
+      })
+    );
+  }, deps.params.ambientInterval).unref?.();
 
   logger.info('NPC dialog enabled', { model: modelName });
   return { enabled: true };
