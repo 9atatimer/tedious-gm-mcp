@@ -1,14 +1,13 @@
 ---
 id: task-039
 kind: task
-title: "The 5e game system adapter"
+title: 'The 5e game system adapter'
 blocked_by: [task-038]
 implements: docs/design/DESIGN.npc-dialog.md
 created: 2026-11-28
 ---
 
 Design rows to turn into kept tests, one RED -> GREEN -> COMMIT each:
-
 
 - An unjudged roll unlocks nothing
 - The game system can be substituted

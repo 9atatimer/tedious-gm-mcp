@@ -1,14 +1,13 @@
 ---
 id: task-037
 kind: task
-title: "The reply check"
+title: 'The reply check'
 blocked_by: [task-035]
 implements: docs/design/DESIGN.npc-dialog.md
 created: 2026-11-28
 ---
 
 Design rows to turn into kept tests, one RED -> GREEN -> COMMIT each:
-
 
 - A secret is never told
 - A reply with a forbidden telltale is replaced

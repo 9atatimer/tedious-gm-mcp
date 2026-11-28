@@ -1,7 +1,7 @@
 ---
 id: task-034
 kind: task
-title: "Scene package values and their invariants"
+title: 'Scene package values and their invariants'
 blocked_by: [task-033]
 implements: docs/design/DESIGN.npc-dialog.md
 created: 2026-11-28

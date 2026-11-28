@@ -1,14 +1,13 @@
 ---
 id: task-040
 kind: task
-title: "DialogService: answering a player line"
+title: 'DialogService: answering a player line'
 blocked_by: [task-036, task-037, task-038]
 implements: docs/design/DESIGN.npc-dialog.md
 created: 2026-11-28
 ---
 
 Design rows to turn into kept tests, one RED -> GREEN -> COMMIT each:
-
 
 - An NPC answers when addressed
 - A public fact is told

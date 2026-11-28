@@ -1,7 +1,7 @@
 ---
 id: task-042
 kind: task
-title: "The OpenAI-compatible model adapter"
+title: 'The OpenAI-compatible model adapter'
 blocked_by: [task-040]
 implements: docs/design/DESIGN.npc-dialog.md
 created: 2026-11-28

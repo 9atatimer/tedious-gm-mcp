@@ -1,7 +1,7 @@
 ---
 id: task-033
 kind: task
-title: "CI runs the test suite and the contract check on every PR"
+title: 'CI runs the test suite and the contract check on every PR'
 implements: docs/design/DESIGN.npc-dialog.md
 created: 2026-11-28
 ---

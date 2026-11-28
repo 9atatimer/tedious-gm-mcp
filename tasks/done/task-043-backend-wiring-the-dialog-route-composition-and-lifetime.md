@@ -1,7 +1,7 @@
 ---
 id: task-043
 kind: task
-title: "Backend wiring: the dialog route, composition and lifetime"
+title: 'Backend wiring: the dialog route, composition and lifetime'
 blocked_by: [task-041, task-042]
 implements: docs/design/DESIGN.npc-dialog.md
 created: 2026-11-28

@@ -1,14 +1,13 @@
 ---
 id: task-038
 kind: task
-title: "Checks, outcome tiers and disposition"
+title: 'Checks, outcome tiers and disposition'
 blocked_by: [task-035]
 implements: docs/design/DESIGN.npc-dialog.md
 created: 2026-11-28
 ---
 
 Design rows to turn into kept tests, one RED -> GREEN -> COMMIT each:
-
 
 - A check unlocks a guarded fact
 - A strong success unlocks every eligible fact

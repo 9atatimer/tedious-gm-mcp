@@ -1,7 +1,7 @@
 ---
 id: task-044
 kind: task
-title: "Module: listener, poster, private line and GM panel"
+title: 'Module: listener, poster, private line and GM panel'
 blocked_by: [task-043]
 implements: docs/design/DESIGN.npc-dialog.md
 created: 2026-11-28
