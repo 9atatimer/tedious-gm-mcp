@@ -2,6 +2,7 @@ import { WebSocketServer, WebSocket } from 'ws';
 import { createServer, IncomingMessage, Server, ServerResponse } from 'http';
 import type { Duplex } from 'stream';
 import { OriginGuard, defaultOriginStoreFile } from './connection-guards.js';
+import { type TypedHandler, routeTypedMessage } from './message-routes.js';
 import { Logger } from './logger.js';
 import { Config } from './config.js';
 import { WebRTCPeer } from './webrtc-peer.js';
@@ -58,6 +59,7 @@ export class FoundryConnector {
   private config: Config['foundry'];
   private isStarted = false;
   private foundrySocket: WebSocket | null = null;
+  private typedRoutes = new Map<string, TypedHandler>();
   private webrtcPeer: WebRTCPeer | null = null;
   private activeConnectionType: 'websocket' | 'webrtc' | null = null;
   private pendingQueries = new Map<string, PendingQuery>();
@@ -141,7 +143,7 @@ export class FoundryConnector {
             await this.handleWebRTCOffer(message.offer, ws);
           } else {
             // Regular WebSocket message - process it directly
-            await this.handleMessage(message);
+            await this.handleMessage(message, ws === this.foundrySocket);
           }
         } catch (error) {
           this.logger.error('Failed to parse message', error);
@@ -412,7 +414,17 @@ export class FoundryConnector {
     this.logger.info('Foundry connector stopped');
   }
 
-  private async handleMessage(message: any): Promise<void> {
+  /** Route messages of `type` from the registered Foundry socket to `handler`, ahead of the map-generation hook. */
+  onMessage(type: string, handler: TypedHandler): void {
+    this.typedRoutes.set(type, handler);
+  }
+
+  /**
+   * `fromRegisteredSocket` is required: only the registered Foundry WebSocket may
+   * drive a typed route. A WebRTC peer is accepted from any offer that passes the
+   * origin check, so it never counts as registered.
+   */
+  private async handleMessage(message: any, fromRegisteredSocket: boolean): Promise<void> {
     if (message.type === 'mcp-response' && message.id) {
       const pending = this.pendingQueries.get(message.id);
       if (pending) {
@@ -443,6 +455,12 @@ export class FoundryConnector {
       return;
     }
 
+    const routed = await routeTypedMessage(this.typedRoutes, message, fromRegisteredSocket);
+    if (routed === 'refused') {
+      this.logger.warn('Refused a typed message from a socket that is not the registered Foundry module', { type: message.type });
+    }
+    if (routed !== 'unrouted') return;
+
     const comfyHandlers = (globalThis as any).backendComfyUIHandlers;
     if (comfyHandlers?.handleMessage) {
       this.logger.debug('Routing message to backend ComfyUI handlers', { type: message.type });
@@ -469,7 +487,7 @@ export class FoundryConnector {
       this.webrtcPeer = new WebRTCPeer({
         config: this.config.webrtc,
         logger: this.logger,
-        onMessage: this.handleMessage.bind(this),
+        onMessage: (message: any) => this.handleMessage(message, false),
       });
 
       // Handle offer and get answer
@@ -533,7 +551,7 @@ export class FoundryConnector {
       this.webrtcPeer = new WebRTCPeer({
         config: this.config.webrtc,
         logger: this.logger,
-        onMessage: this.handleMessage.bind(this),
+        onMessage: (message: any) => this.handleMessage(message, false),
       });
 
       // Handle offer and get answer

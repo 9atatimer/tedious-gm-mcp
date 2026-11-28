@@ -7,6 +7,7 @@ import {
 } from './extension-tools.js';
 import { SocketBridge } from './socket-bridge.js';
 import { QueryHandlers } from './queries.js';
+import { listenForPlayerLines } from './dialog.js';
 import { ModuleSettings } from './settings.js';
 import { CampaignHooks } from './campaign-hooks.js';
 import { ComfyUIManager } from './comfyui-manager.js';
@@ -68,6 +69,12 @@ class FoundryMCPBridge {
 
       // Register campaign hooks for interactive dashboards
       this.campaignHooks.register();
+
+      // Forward player chat lines to the backend for NPC dialog
+      listenForPlayerLines(
+        (type, data) => this.socketBridge?.emitToServer(type, data),
+        () => !!this.socketBridge?.isConnected(),
+      );
 
       // Expose data access globally for settings UI
       (window as any).foundryMCPBridge.dataAccess = this.queryHandlers.dataAccess;
