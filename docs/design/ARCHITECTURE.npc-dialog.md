@@ -29,9 +29,9 @@ lives in backend memory for this proof of concept.
  player browsers                         GM browser (bridged)
  +------------------+   chat, rolls   +-----------------------------------+
  | Foundry client   |---------------->| Foundry client + tedious-gm-mcp    |
- | + module:        |   (Foundry      |  listener: createChatMessage ->    |
+ | + module:        |   (Foundry      |  feed: createChatMessage ->        |
  |   private-line   |    server)      |    dialog-line / dialog-roll (raw) |
- |   (GM-sent only) |<----------------|  poster: chat, GM-only user query  |
+ |   (GM-sent only) |<----------------|  table: chat, GM-only user query   |
  +------------------+  user query     |  notices (panel deferred, #57)     |
                        (one user)     +----------------+------------------+
                                                        | ws :31415 (existing bridge)
