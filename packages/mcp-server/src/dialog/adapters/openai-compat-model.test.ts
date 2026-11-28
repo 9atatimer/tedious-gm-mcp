@@ -23,7 +23,14 @@ describe('OpenAiCompatModel', () => {
     const text = await model.complete(messages, new AbortController().signal);
     expect(text).toBe('{"utterance":"Mutton.","factIds":[]}');
     expect(f.calls[0]!.url).toBe('http://127.0.0.1:11434/v1/chat/completions');
-    expect(f.calls[0]!.body).toMatchObject({ model: 'gemma4:e4b', messages, response_format: { type: 'json_object' } });
+    expect(f.calls[0]!.body).toMatchObject({ model: 'gemma4:e4b', messages });
+    expect(f.calls[0]!.body.response_format).toBeUndefined();
+  });
+
+  it('Given structured output is switched on, When asked, Then it asks for a JSON object', async () => {
+    const f = fakeFetch(() => ({ status: 200, json: { choices: [{ message: { content: 'x' } }] } }));
+    await new OpenAiCompatModel({ endpoint: 'http://x/v1', model: 'm', structuredOutput: true, fetch: f.fn }).complete(messages, new AbortController().signal);
+    expect(f.calls[0]!.body.response_format).toEqual({ type: 'json_object' });
   });
 
   it('Given an API key, When asked, Then it is sent as a bearer token', async () => {
