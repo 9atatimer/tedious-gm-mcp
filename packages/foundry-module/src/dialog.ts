@@ -158,10 +158,14 @@ async function dialogConfirmPrivate(data: { line?: string; text?: string }): Pro
 
 const noticeLog: string[] = [];
 
-async function dialogNotifyGm(notice: Notice): Promise<{ success: true }> {
-  const text = noticeText(notice);
+function logNotice(text: string): void {
   noticeLog.push(`${new Date().toLocaleTimeString()} ${text}`);
   if (noticeLog.length > NOTICE_LOG_LIMIT) noticeLog.shift();
+}
+
+async function dialogNotifyGm(notice: Notice): Promise<{ success: true }> {
+  const text = noticeText(notice);
+  logNotice(text);
   const level = notice.kind === 'escalation' ? 'warn' : 'info';
   (ui as any).notifications?.[level](`NPC dialog: ${text}`, {
     permanent: notice.kind === 'escalation',
@@ -169,10 +173,16 @@ async function dialogNotifyGm(notice: Notice): Promise<{ success: true }> {
   return { success: true };
 }
 
+/** Overrule: delete the line for everyone; the GM keeps a copy in the notice log and in this chat log. */
 async function dialogWithdraw(data: { id: string }): Promise<{ success: boolean }> {
   const msg = (game as any).messages.get(data.id);
-  if (msg) await msg.delete();
-  return { success: !!msg };
+  if (!msg) return { success: false };
+  const who = msg.speaker?.alias ?? 'NPC';
+  const text = plainText(msg.content ?? '');
+  await msg.delete();
+  logNotice(`overruled ${who}: "${text}"`);
+  renderLocally(who, undefined, text, 'overruled; players no longer see this');
+  return { success: true };
 }
 
 async function dialogScenePackage(): Promise<unknown> {
