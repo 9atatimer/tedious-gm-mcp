@@ -1,0 +1,26 @@
+# adherence.toml -- the Foundry module package's declaration to the
+# adherence suite (tds-utils adherence skill).
+#
+# Declared: the module's NPC dialog adapter and the user-query guard, its
+# new code. Held to the bar from the change after this one lands.
+#
+# Left UNDECLARED on purpose: everything else under src/ -- main.ts, the
+# query handlers, the bridge and the UI, inherited from upstream. It is
+# coverage, refactored into a layer only when a change needs it. A file a
+# change creates in this package must be given its layer in that change.
+#
+# No [records] and no [radar], for the reasons the MCP server package's
+# declaration gives.
+
+[layers]
+adapters = [
+    "src/dialog.ts",
+    "src/query-guard.ts",
+]
+test = [
+    "src/dialog.test.ts",
+    "src/query-guard.test.ts",
+]
+
+[runtimes]
+module = ["src/**"]

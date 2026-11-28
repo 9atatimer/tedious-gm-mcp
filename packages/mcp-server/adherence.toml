@@ -1,0 +1,39 @@
+# adherence.toml -- the MCP server package's declaration to the adherence
+# suite (tds-utils adherence skill).
+#
+# Declared: NPC dialog, the package's new code (DESIGN.npc-dialog.md,
+# ARCHITECTURE.npc-dialog.md). New code is held to the bar from the change
+# after this one lands.
+#
+# Left UNDECLARED on purpose: everything else under src/ -- the bridge,
+# the MCP tools and backend.ts, inherited from upstream. It is coverage,
+# refactored into a layer only when a change needs it. In this governed
+# package a file a change creates outside the layers below is a Covered
+# finding, so a new file must be given its layer in the change that
+# creates it.
+#
+# No [records]: a declaration's paths cannot leave its directory, and the
+# records live in the repository's docs/design/. Trace, Language, Change,
+# Kept test and Record kept are coverage until the records live with the
+# package. No [radar]: the repository keeps none yet.
+
+[layers]
+domain = ["src/dialog/domain/**"]
+application = ["src/dialog/application/**"]
+ports = ["src/dialog/ports.ts"]
+adapters = [
+    "src/dialog/adapters/**",
+    "src/message-routes.ts",
+]
+"composition root" = ["src/dialog/wiring.ts"]
+test = [
+    "src/dialog/domain/*.test.ts",
+    "src/dialog/application/*.test.ts",
+    "src/dialog/adapters/*.test.ts",
+    "src/dialog/adapters/fixtures/**",
+    "src/dialog/testing/**",
+    "src/message-routes.test.ts",
+]
+
+[runtimes]
+backend = ["src/**"]
