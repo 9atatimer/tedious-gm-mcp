@@ -1,4 +1,5 @@
 import { MODULE_ID } from './constants.js';
+import { registerDialogQueries, registerPrivateLine } from './dialog.js';
 import { listExtensionTools, callExtensionTool } from './extension-tools.js';
 import { FoundryDataAccess } from './data-access.js';
 import { ComfyUIManager } from './comfyui-manager.js';
@@ -259,9 +260,12 @@ export class QueryHandlers {
     // The bridge calls handlers locally with one argument. Foundry's user query
     // dispatch passes a second argument carrying the sending user. Refusing
     // every call that has one closes the route without touching the bridge.
+    registerDialogQueries();
     for (const key of Object.keys(CONFIG.queries).filter(k => k.startsWith(`${modulePrefix}.`))) {
       CONFIG.queries[key] = refuseUserQueries(key, CONFIG.queries[key] as QueryHandler);
     }
+    // The one dialog query other clients must reach; it checks its sender itself.
+    registerPrivateLine();
   }
 
   /**
