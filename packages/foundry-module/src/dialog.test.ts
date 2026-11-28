@@ -261,3 +261,27 @@ describe('targets travel with the message', () => {
     );
   });
 });
+
+describe('overrule', () => {
+  it('The GM overrules a reply: Given a posted public line, When withdrawn, Then it is deleted for everyone and the GM keeps a copy in the notices', async () => {
+    const del = vi.fn();
+    const messages = new Map([
+      [
+        'm1',
+        {
+          id: 'm1',
+          content: '<p>The thief was Wren.</p>',
+          speaker: { alias: 'Tobin' },
+          delete: del,
+        },
+      ],
+    ]);
+    (globalThis as any).game.messages = { get: (id: string) => messages.get(id) };
+    setMe(user('gm', true));
+    registerDialogQueries();
+    expect(await queries[`${Q}.dialogWithdraw`]!({ id: 'm1' })).toEqual({ success: true });
+    expect(del).toHaveBeenCalled();
+    const { dialogNotices } = await import('./dialog.js');
+    expect(dialogNotices().at(-1)).toMatch(/overruled.*Tobin.*The thief was Wren\./);
+  });
+});
