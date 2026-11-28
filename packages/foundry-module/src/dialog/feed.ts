@@ -7,6 +7,7 @@
  */
 
 import type { DialogActor, DialogChatMessage, DialogUser, FoundryPort } from './foundry.js';
+import { voicedKey } from './table.js';
 
 // Constants
 
@@ -19,6 +20,12 @@ const NO_BRIDGE_WARNING = 'NPC dialog: this client does not hold the MCP bridge'
 /** Send one bridge message to the backend. */
 export type Emit = (type: string, data: unknown) => void;
 
+/** What the GM client last heard of one user's activity: viewed scene and target token ids. */
+export interface UserActivity {
+  readonly sceneId?: string | undefined;
+  readonly targetIds: readonly string[];
+}
+
 // Helpers
 
 /** Whether the author may speak as this actor: a character the author owns. */
@@ -27,6 +34,26 @@ export function speaksAs(
   author: DialogUser
 ): speaker is DialogActor {
   return !!speaker && speaker.type === 'character' && speaker.testUserPermission(author, 'OWNER');
+}
+
+function isString(value: unknown): value is string {
+  return typeof value === 'string';
+}
+
+/**
+ * A user's activity after one broadcast. A broadcast names a scene, targets,
+ * both or neither; a move to another scene drops the old scene's targets.
+ */
+export function nextActivity(
+  seen: UserActivity | undefined,
+  data: Readonly<Record<string, unknown>>
+): UserActivity {
+  const named = 'sceneId' in data;
+  const sceneId = named ? (isString(data.sceneId) ? data.sceneId : undefined) : seen?.sceneId;
+  const moved = named && sceneId !== seen?.sceneId;
+  const kept = moved ? [] : (seen?.targetIds ?? []);
+  const targetIds = Array.isArray(data.targets) ? data.targets.filter(isString) : kept;
+  return { sceneId, targetIds };
 }
 
 /** A roll as it travels: its JSON form when it has one, else as it is. */
@@ -39,6 +66,9 @@ export function rollData(roll: unknown): unknown {
 
 /** The Foundry hooks the bridged GM client listens on, bound to one Foundry port. */
 export class DialogFeed {
+  /** Each user's activity, by user id, as the user-activity broadcast reported it. */
+  private readonly activity = new Map<string, UserActivity>();
+
   constructor(
     private readonly port: FoundryPort,
     private readonly emit: Emit,
@@ -82,11 +112,30 @@ export class DialogFeed {
     return false;
   }
 
+  /**
+   * Foundry's `userActivity` socket event, heard on the GM client: keep each
+   * user's viewed scene and target token ids. Foundry resolves another user's
+   * targets only on the scene this client views, so they are kept as ids.
+   */
+  onUserActivity(userId: string, data: unknown): void {
+    if (!this.port.localUser()?.isGM || typeof data !== 'object' || data === null) return;
+    this.activity.set(
+      userId,
+      nextActivity(this.activity.get(userId), data as Readonly<Record<string, unknown>>)
+    );
+  }
+
   private isBridgedGm(): boolean {
     return !!this.port.localUser()?.isGM && this.isBridged();
   }
 
-  private targetedBy(_userId: string): string[] {
-    return [];
+  /** The voiced NPC keys of the tokens a user targets, on the scene that user views. */
+  private targetedBy(userId: string): string[] {
+    const seen = this.activity.get(userId);
+    const sceneId = seen?.sceneId ?? this.port.viewedScene(userId);
+    if (!seen || !sceneId) return [];
+    return seen.targetIds
+      .map(id => voicedKey(this.port.sceneTokenActor(sceneId, id)))
+      .filter(isString);
   }
 }
