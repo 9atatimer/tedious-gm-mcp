@@ -18,11 +18,16 @@ import { MemoryStateStore } from './adapters/memory-state-store.js';
 import { handleCheck } from './application/check-service.js';
 import {
   gmAugmentedSource,
+  gmSnapshot,
   handleGmLine,
   noticeNames,
   tickAmbient,
 } from './application/gm-service.js';
 import { describeNotice } from './domain/notices.js';
+import { ConsoleTable } from './adapters/console-table.js';
+import { WebConsole } from './adapters/web-console.js';
+import { randomUUID } from 'node:crypto';
+import type { GmNotice } from './ports.js';
 import { OpenAiCompatModel } from './adapters/openai-compat-model.js';
 import {
   type DialogDeps,
@@ -44,7 +49,14 @@ interface DialogBridge {
 
 export interface DialogHandle {
   readonly enabled: boolean;
+  /** Where the GM console listens, when it runs. */
+  readonly console?: { readonly url: string };
+  /** Stop the ambient timer and the console. */
+  stop(): void;
 }
+
+const OFF: DialogHandle = { enabled: false, stop: () => {} };
+const DEFAULT_CONSOLE_PORT = 31416;
 
 const SYSTEM_CLOCK: Clock = {
   now: () => Date.now(),
@@ -65,18 +77,35 @@ export function startDialog({
   logger: DialogLogger;
   env: NodeJS.ProcessEnv;
 }): DialogHandle {
-  if (env.DIALOG_ENABLED !== 'true') return { enabled: false };
+  if (env.DIALOG_ENABLED !== 'true') return OFF;
   const endpoint = env.DIALOG_MODEL_ENDPOINT;
   const modelName = env.DIALOG_MODEL;
   if (!endpoint || !modelName) {
     logger.error('NPC dialog needs DIALOG_MODEL_ENDPOINT and DIALOG_MODEL; dialog stays off');
-    return { enabled: false };
+    return OFF;
   }
 
   const query: BridgeQuery = bridge.query.bind(bridge);
   const characters = new FoundryPlayerCharacters(query);
   const state = new MemoryStateStore();
   const scene = gmAugmentedSource(new JournalScenePackage(query), state);
+  const describe = async (notice: GmNotice) =>
+    describeNotice(notice, noticeNames(await scene.load(), characters));
+  const foundryTable = new FoundryTableGateway(query, describe);
+  const consoleOn = env.DIALOG_CONSOLE_PORT !== 'off';
+  const consolePort = numberFrom(env, 'DIALOG_CONSOLE_PORT', DEFAULT_CONSOLE_PORT);
+  const webConsole = new WebConsole({
+    token: randomUUID(),
+    port: consolePort,
+    snapshot: async () => {
+      await characters.refresh();
+      return gmSnapshot(deps);
+    },
+    command: async text => {
+      await characters.refresh();
+      await handleGmLine(text.startsWith('!npc') ? text : `!npc ${text}`, deps);
+    },
+  });
   const deps: DialogDeps = {
     model: new OpenAiCompatModel({
       endpoint,
@@ -84,9 +113,9 @@ export function startDialog({
       ...(env.DIALOG_MODEL_API_KEY ? { apiKey: env.DIALOG_MODEL_API_KEY } : {}),
       structuredOutput: env.DIALOG_MODEL_STRUCTURED === 'true',
     }),
-    table: new FoundryTableGateway(query, async notice =>
-      describeNotice(notice, noticeNames(await scene.load(), characters))
-    ),
+    table: consoleOn
+      ? new ConsoleTable(foundryTable, notice => webConsole.publish(notice), describe)
+      : foundryTable,
     state,
     clock: SYSTEM_CLOCK,
     source: scene,
@@ -144,7 +173,7 @@ export function startDialog({
     }
   });
 
-  setInterval(() => {
+  const ambient = setInterval(() => {
     tickAmbient(deps).catch(error =>
       logger.error('Ambient line failed', {
         error: error instanceof Error ? error.message : String(error),
@@ -152,6 +181,15 @@ export function startDialog({
     );
   }, deps.params.ambientInterval).unref?.();
 
-  logger.info('NPC dialog enabled', { model: modelName });
-  return { enabled: true };
+  const server = consoleOn ? webConsole.listen() : undefined;
+  const url = `http://127.0.0.1:${consolePort}/`;
+  logger.info('NPC dialog enabled', { model: modelName, console: server ? url : 'off' });
+  return {
+    enabled: true,
+    ...(server ? { console: { url } } : {}),
+    stop: () => {
+      clearInterval(ambient);
+      server?.close();
+    },
+  };
 }

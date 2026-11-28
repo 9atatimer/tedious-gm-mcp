@@ -32,6 +32,7 @@ test = [
     "src/dialog/adapters/*.test.ts",
     "src/dialog/adapters/fixtures/**",
     "src/dialog/testing/**",
+    "src/dialog/wiring.test.ts",
     "src/message-routes.test.ts",
 ]
 
