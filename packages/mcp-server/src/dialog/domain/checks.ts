@@ -113,20 +113,22 @@ function bestTier(tiers: readonly OutcomeTier[]): OutcomeTier | undefined {
   return order.find(t => tiers.includes(t));
 }
 
+/** A check that judged nothing: no tiers, no hints, the state unchanged. */
+function notJudged(state: CheckState, unjudged: boolean): CheckResolution {
+  return { judged: false, unjudged, tiers: new Map(), hinted: [], state };
+}
+
+/** Whether the game system gave a margin for this fact. */
+function isJudged(margins: ReadonlyMap<FactId, number | null>, fact: Fact): boolean {
+  return Number.isFinite(margins.get(fact.id));
+}
+
 // Entry point
 
 /**
  * Resolve one check. `margins` holds the game system's margin for each eligible
  * fact, or null where the roll could not be judged for it.
  */
-function notJudged(state: CheckState, unjudged: boolean): CheckResolution {
-  return { judged: false, unjudged, tiers: new Map(), hinted: [], state };
-}
-
-function isJudged(margins: ReadonlyMap<FactId, number | null>, fact: Fact): boolean {
-  return Number.isFinite(margins.get(fact.id));
-}
-
 export function resolveCheck({
   pkg,
   check,

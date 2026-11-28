@@ -55,7 +55,6 @@ export function unlock(unlocks: Unlocks, ref: UnlockRef): Unlocks {
   return new Set([...unlocks, keyOf(ref)]);
 }
 
-/** Relock a fact for one character. */
 /** Every unlock, as character and fact. */
 export function unlockRefs(unlocks: Unlocks): UnlockRef[] {
   return [...unlocks].map(k => {
@@ -64,6 +63,7 @@ export function unlockRefs(unlocks: Unlocks): UnlockRef[] {
   });
 }
 
+/** Relock a fact for one character. */
 export function relock(unlocks: Unlocks, ref: UnlockRef): Unlocks {
   const next = new Set(unlocks);
   next.delete(keyOf(ref));
