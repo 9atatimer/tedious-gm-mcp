@@ -86,74 +86,13 @@ it is in `.claude/skills/foundry-battlemap/`.
 
 ## Now
 
-NPC dialog for the tavern demo comes first (`DESIGN.npc-dialog.md`,
-`ARCHITECTURE.npc-dialog.md`), built on `feat/npc-dialog`; incremental
-PRs land there and the owner merges it to `main`. The route, in
-`blocked_by` order:
+NPC dialog for the tavern demo is built on `feat/npc-dialog` and rides PR#56 to `main`: the backend holds every rule, the Foundry module translates, and the GM runs the scene from a loopback web console. What is left, in order:
 
-- **task-033** -- CI runs the tests and the contract check on every PR,
-  before the first dialog test goes GREEN.
-- **task-034 to task-038** -- the pure domain: scene package, knowledge,
-  addressing, the reply check, checks and disposition. 035 and 036 can run
-  in parallel once 034 lands.
-- **task-039 to task-042** -- the 5e game system, DialogService, the model
-  adapter.
-- **task-043, task-044** -- backend wiring and the module. 044 starts by
-  proving that a GM-sent user query reaches only one player.
-- **task-045** -- rehearse the tavern end to end.
-
-Resuming after lost context: `git log -1 --oneline` on the task's branch
-names the last test that passed; the task file lists the design rows still
-to turn RED -> GREEN; `npm test` shows what is red.
-
-The earlier Now items follow, unchanged:
-
-- **task-010** -- `backup-assets.mjs` records truncated files as complete. It is
-  committed and it is a backup tool, which is the worst combination. Either fix
-  it test-first or delete it; it must not be run at scale meanwhile.
-- **task-001** -- the origin check exists since the legacy merge, but it
-  trusts the first origin it sees. What is left is listed in the task; it
-  still wants a design record.
-- **task-011 / task-012** -- the rest of the downloader defects. Only worth
-  doing if 010 is fixed rather than deleted.
-- **task-017** -- no CI runs tests. Do it before task-015, so the #2 and #3
-  regression tests actually guard the release.
-- **task-015** -- release the module so the #3 fix is live on Forge. Until
-  then every `generate-map` yanks players onto the new scene. Blocked by the
-  map-generation branch reaching `main`.
-- **task-018** -- a wrapper-spawned backend has map generation off. Small,
-  and it bites on every backend restart.
-
-Deliberately not in Now: task-005, task-006 (large, no deadline). The
-legacy merge closed task-002, task-003, task-004, task-007, task-008 and
-task-009; task-005 went from 47 advisories to 40
-(6 critical) as of 2026-11-27. task-016 and task-019
-wait on the map-generation design decision (task-020).
-
-Wanted next, not yet scheduled:
-
-- **task-024, task-026 to task-032** -- eight bugs found by auditing Adam
-  Dooley's upstream fixes against this code (2026-11-27; #33, #35-#41).
-  task-024 first: `use-item` with targets calls an API that Foundry 13 and 14
-  do not have, so the commonest combat action fails. The audit's other commits
-  were features this project does not want or upstream housekeeping, and were
-  dropped.
-
-Windows is not a supported platform until someone asks for it: Windows-only
-work is not planned (#34, #43 closed), and the `build-nsis` CI job fails on
-the current runner image.
-
-- **task-021** -- Docling as an MCP tool, so campaign PDFs and Word files can
-  become Foundry journal and compendium entries instead of being retyped.
-  Needs a tech-radar row before anything is installed.
-- **task-022** -- a GM agent persona with its own skills for prep, combat and
-  scene dressing, so running a live table is not improvised from the product
-  agent's posture. May belong outside this repo.
-- **task-023** -- decide how `generate-map` picks an engine. Five alternative
-  workflows are checked in and measured; the decision itself is #8's.
-  task-020 asks whether map generation needs a design record at all;
-  task-023 is the first concrete choice that record would have to settle,
-  so it cannot start before task-020 is answered.
+- **task-045** -- rehearse the tavern end to end with real players; it is what proves the MVP.
+- **task-048** -- mark AI lines for the GM and let the GM overrule a chosen one (Issue#61); the GM is flying blind without it.
+- **task-047** -- whispering to an NPC (Issue#60); needs the owner's choice of mechanism first.
+- **task-049** -- adopt the adherence gate in CI, so new code stays held to the bar.
+- Then the bridge's own debts: the first-socket trust (Issue#53) and the remaining dialog test gaps (Issue#54).
 
 ## Blockers
 
@@ -226,6 +165,8 @@ Triage 2026-09-13: kept as wip. The map-generation fixes (#2, #3) were done
 test-first, but no CI runs tests (task-017), so a RED -> GREEN test here
 protects only the session that wrote it. Until a gate runs them, "test-first"
 is local discipline, not a guarantee.
+
+Triage 2026-11-28: kept as wip. CI now runs both packages' tests on every PR (PR#49), which closes the "local discipline" gap; the adversarial-harness question stays open, and the PR#51, PR#55 and PR#56 panels each found I/O and trust defects that the author's own tests missed.
 
 ### 3. Verify a compatibility claim by running it, not by reading the manifest
 
