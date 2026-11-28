@@ -21,6 +21,8 @@ import { consolePage } from './web-console-page.js';
 
 const NOTICE_LIMIT = 100;
 const LOOPBACK = '127.0.0.1';
+/** The largest request body the console reads: a command is one line. */
+export const BODY_LIMIT = 64 * 1024;
 
 // Types
 
@@ -46,6 +48,14 @@ export interface WebConsoleOptions {
   readonly port: number;
   readonly snapshot: () => Promise<GmView>;
   readonly command: (text: string) => Promise<void>;
+}
+
+/** A request before its body is read. */
+type RequestHead = Omit<ConsoleRequest, 'body'>;
+
+/** A body as node:http delivers it: data chunks, then end or error. */
+export interface BodyStream {
+  on(event: 'data' | 'end' | 'error', listener: (chunk?: unknown) => void): unknown;
 }
 
 /** The part of a node:http server the console uses. */
@@ -82,14 +92,48 @@ function commandText(body: string): string | null {
   }
 }
 
-function readBody(req: IncomingMessage): Promise<string> {
-  return new Promise((resolve, reject) => {
-    let data = '';
-    req.on('data', chunk => {
-      data += chunk;
+function isPage(head: RequestHead): boolean {
+  return head.method === 'GET' && head.path === '/';
+}
+
+function headOf(req: IncomingMessage): RequestHead {
+  return {
+    method: req.method ?? 'GET',
+    path: (req.url ?? '/').split('?')[0] ?? '/',
+    headers: req.headers as Record<string, string | undefined>,
+  };
+}
+
+function send(res: ServerResponse, out: ConsoleResponse): void {
+  res.writeHead(out.status, out.type ? { 'content-type': out.type } : {});
+  res.end(out.body);
+}
+
+/** Answer 500 if the response can still be written; never throws. */
+function sendFailure(res: ServerResponse): void {
+  try {
+    send(res, empty(500));
+  } catch {
+    // The response was already under way; the client sees a cut connection.
+  }
+}
+
+/**
+ * Read a body as text. Resolves null when the stream fails or the body
+ * grows past `limit` bytes; never rejects.
+ */
+export function readBody(stream: BodyStream, limit: number): Promise<string | null> {
+  return new Promise(resolve => {
+    const chunks: Buffer[] = [];
+    let size = 0;
+    stream.on('data', chunk => {
+      const bytes = Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk));
+      size += bytes.length;
+      if (size > limit) resolve(null);
+      else chunks.push(bytes);
     });
-    req.on('end', () => resolve(data));
-    req.on('error', reject);
+    stream.on('end', () => resolve(size > limit ? null : Buffer.concat(chunks).toString('utf8')));
+    stream.on('error', () => resolve(null));
   });
 }
 
@@ -115,16 +159,38 @@ export class WebConsole {
 
   /** Answer one request. */
   async handle(req: ConsoleRequest): Promise<ConsoleResponse> {
-    if (!isLoopbackHost(req.headers.host, this.options.port)) return empty(403);
-    if (req.method === 'GET' && req.path === '/') {
+    const refused = this.refusal(req);
+    if (refused) return refused;
+    if (isPage(req)) {
       return {
         status: 200,
         type: 'text/html; charset=utf-8',
         body: consolePage(this.options.token),
       };
     }
-    if (req.headers['x-console-token'] !== this.options.token) return empty(403);
     return this.api(req);
+  }
+
+  /**
+   * Why a request is refused from its head alone, before any body is read:
+   * a host other than loopback, an API request without the token, or a body
+   * announced over the limit. Null when it may go on.
+   */
+  private refusal(head: RequestHead): ConsoleResponse | null {
+    if (!isLoopbackHost(head.headers.host, this.options.port)) return empty(403);
+    if (isPage(head)) return null;
+    if (head.headers['x-console-token'] !== this.options.token) return empty(403);
+    if (Number(head.headers['content-length']) > BODY_LIMIT) return empty(413);
+    return null;
+  }
+
+  /** Answer one node:http request: the head is checked, then the body read. */
+  private async serve(req: IncomingMessage, res: ServerResponse): Promise<void> {
+    const head = headOf(req);
+    const refused = this.refusal(head);
+    if (refused) return send(res, refused);
+    const body = head.method === 'POST' ? await readBody(req, BODY_LIMIT) : '';
+    send(res, body === null ? empty(400) : await this.handle({ ...head, body }));
   }
 
   private async api(req: ConsoleRequest): Promise<ConsoleResponse> {
@@ -148,15 +214,8 @@ export class WebConsole {
     onError: (error: Error) => void,
     createServer: ServerFactory = createNodeServer
   ): ConsoleServer {
-    const server = createServer(async (req, res) => {
-      const out = await this.handle({
-        method: req.method ?? 'GET',
-        path: (req.url ?? '/').split('?')[0] ?? '/',
-        headers: req.headers as Record<string, string | undefined>,
-        body: await readBody(req),
-      }).catch(() => empty(500));
-      res.writeHead(out.status, out.type ? { 'content-type': out.type } : {});
-      res.end(out.body);
+    const server = createServer((req, res) => {
+      this.serve(req, res).catch(() => sendFailure(res));
     });
     server.on('error', onError);
     try {
