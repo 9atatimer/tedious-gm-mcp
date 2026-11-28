@@ -6,7 +6,7 @@
  */
 
 import { MODULE_ID } from '../constants.js';
-import type { DialogActor, FoundryPort } from './foundry.js';
+import type { DialogActor, DialogFlagged, FoundryPort } from './foundry.js';
 
 // Constants
 
@@ -40,6 +40,14 @@ export interface WordedNotice {
   urgent: boolean;
 }
 
+/** A player character as the backend knows it. */
+export interface PlayerCharacter {
+  key: string;
+  name: string;
+  race: unknown;
+  classes: string[];
+}
+
 /** What the GM client sends a player's client for one private line. */
 export interface PrivateLine {
   line: string;
@@ -60,6 +68,27 @@ export function escapeHtml(text: string): string {
 export function voicedKey(actor: DialogActor | undefined): string | undefined {
   const tavern = actor?.getFlag(MODULE_ID, 'tavern') as { key?: unknown } | undefined;
   return typeof tavern?.key === 'string' ? tavern.key : undefined;
+}
+
+/** The race a dnd5e-shaped actor's system data names: a race item's name, or a plain value. */
+export function raceOf(system: unknown): unknown {
+  const race = (system as { details?: { race?: unknown } } | undefined)?.details?.race;
+  return (race as { name?: unknown } | undefined)?.name ?? race ?? '';
+}
+
+/** A player character's key, name, race and class names. */
+export function describeCharacter(actor: DialogActor): PlayerCharacter {
+  return {
+    key: actor.id,
+    name: actor.name,
+    race: raceOf(actor.system),
+    classes: [...(actor.items ?? [])].filter(i => i.type === 'class').map(i => i.name),
+  };
+}
+
+/** The scene package a flagged document holds, if any. */
+function scenePackageOf(doc: DialogFlagged | undefined): unknown {
+  return doc?.getFlag(MODULE_ID, 'scenePackage');
 }
 
 /** A line for this client's chat log only: speaker, portrait, text and a note. */
@@ -175,6 +204,21 @@ export class DialogTable {
       chatLogEntry(who, undefined, text, 'overruled; players no longer see this')
     );
     return { success: true };
+  }
+
+  /** The scene package: the viewed scene's journal's, else the first journal holding one, else null. */
+  async scenePackage(): Promise<unknown> {
+    const fromScene = scenePackageOf(this.port.viewedSceneJournal());
+    if (fromScene) return fromScene;
+    return scenePackageOf(this.port.journals().find(j => scenePackageOf(j))) ?? null;
+  }
+
+  /** The characters players own. */
+  async playerCharacters(): Promise<PlayerCharacter[]> {
+    return this.port
+      .actors()
+      .filter(a => a.type === 'character' && a.hasPlayerOwner)
+      .map(describeCharacter);
   }
 
   /** The GM's recent dialog notices, newest last. */
