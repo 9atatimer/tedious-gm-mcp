@@ -19,6 +19,7 @@ const pkg = parseScenePackage({
   npcs: {
     cook: { name: 'Hesk', aliases: ['cook'], deflections: ['No.'] },
     tobin: { name: 'Tobin', deflections: ['Dunno.'] },
+    ebbert: { name: 'Old Ebbert', deflections: ['Eh?'] },
   },
   ambient: [
     { npc: 'cook', line: 'Hesk bangs a pot.' },

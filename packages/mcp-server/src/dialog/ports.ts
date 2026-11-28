@@ -51,7 +51,8 @@ export type GmNotice =
       readonly line: string;
     }
   | { readonly kind: 'unjudged-roll'; readonly npc: NpcKey; readonly character: CharacterKey }
-  | { readonly kind: 'ai-unavailable'; readonly npc: NpcKey; readonly character: CharacterKey };
+  | { readonly kind: 'ai-unavailable'; readonly npc: NpcKey; readonly character: CharacterKey }
+  | { readonly kind: 'gm-command'; readonly message: string };
 
 export interface ModelMessage {
   readonly role: 'system' | 'user' | 'assistant';
