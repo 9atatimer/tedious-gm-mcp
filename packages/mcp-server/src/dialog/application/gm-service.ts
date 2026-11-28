@@ -4,6 +4,7 @@
  */
 
 import { nextAmbient } from '../domain/ambient.js';
+import type { Names } from '../domain/notices.js';
 import { dispositionLabel } from '../domain/prompt.js';
 import { applyGmCommand, parseGmCommand, withAdditions } from '../domain/gm-commands.js';
 import type { ScenePackage } from '../domain/scene.js';
@@ -26,28 +27,42 @@ export function gmAugmentedSource(
   };
 }
 
+function npcName(pkg: ScenePackage, key: string): string {
+  return pkg.voicedNpcs.find(n => n.key === key)?.name ?? key;
+}
+
+function pcName(characters: PlayerCharacters, key: string): string {
+  return characters.get(key)?.name ?? key;
+}
+
+/** The names a GM notice uses: NPCs by their scene names, characters by theirs. */
+export function noticeNames(pkg: ScenePackage, characters: PlayerCharacters): Names {
+  return { npc: key => npcName(pkg, key), character: key => pcName(characters, key) };
+}
+
+/** One titled part of the status line. */
+function statusPart(title: string, items: readonly string[]): string {
+  return `${title}: ${items.length > 0 ? items.join('; ') : 'none'}`;
+}
+
 /** What the GM can read at any time: NPC states, dispositions and unlocks. */
 function statusText(state: DialogState, pkg: ScenePackage, characters: PlayerCharacters): string {
-  const npcName = (key: string) => pkg.voicedNpcs.find(n => n.key === key)?.name ?? key;
-  const pcName = (key: string) => characters.get(key)?.name ?? key;
   const states = [...state.npcStates]
     .filter(([, s]) => s !== 'speaking')
-    .map(([npc, s]) => `${npcName(npc)}: ${s}`);
+    .map(([npc, s]) => `${npcName(pkg, npc)}: ${s}`);
   const dispositions = [...state.dispositions].map(([pair, d]) => {
     const [npc = '', pc = ''] = pair.split('|');
-    return `${npcName(npc)} -> ${pcName(pc)}: ${dispositionLabel(d)} (${d})`;
+    return `${npcName(pkg, npc)} -> ${pcName(characters, pc)}: ${dispositionLabel(d)} (${d})`;
   });
   const unlocks = [...state.checks.unlocks].map(k => {
     const [pc = '', fact = ''] = k.split('\u0000');
-    return `${pcName(pc)}: ${fact}`;
+    return `${pcName(characters, pc)}: ${fact}`;
   });
-  const part = (title: string, items: string[]) =>
-    `${title}: ${items.length > 0 ? items.join('; ') : 'none'}`;
   return [
     state.running ? 'scene running' : 'scene stopped',
-    part('NPCs held', states),
-    part('dispositions', dispositions),
-    part('unlocked', unlocks),
+    statusPart('NPCs held', states),
+    statusPart('dispositions', dispositions),
+    statusPart('unlocked', unlocks),
   ].join(' | ');
 }
 

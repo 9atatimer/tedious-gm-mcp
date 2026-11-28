@@ -8,6 +8,7 @@
  */
 
 import {
+  type BridgeQuery,
   FoundryPlayerCharacters,
   FoundryTableGateway,
   JournalScenePackage,
@@ -15,7 +16,13 @@ import {
 import { Dnd5eGameSystem } from './adapters/dnd5e-game-system.js';
 import { MemoryStateStore } from './adapters/memory-state-store.js';
 import { handleCheck } from './application/check-service.js';
-import { gmAugmentedSource, handleGmLine, tickAmbient } from './application/gm-service.js';
+import {
+  gmAugmentedSource,
+  handleGmLine,
+  noticeNames,
+  tickAmbient,
+} from './application/gm-service.js';
+import { describeNotice } from './domain/notices.js';
 import { OpenAiCompatModel } from './adapters/openai-compat-model.js';
 import {
   type DialogDeps,
@@ -66,9 +73,10 @@ export function startDialog({
     return { enabled: false };
   }
 
-  const query = (name: string, data?: unknown) => bridge.query(name, data);
+  const query: BridgeQuery = bridge.query.bind(bridge);
   const characters = new FoundryPlayerCharacters(query);
   const state = new MemoryStateStore();
+  const scene = gmAugmentedSource(new JournalScenePackage(query), state);
   const deps: DialogDeps = {
     model: new OpenAiCompatModel({
       endpoint,
@@ -76,10 +84,12 @@ export function startDialog({
       ...(env.DIALOG_MODEL_API_KEY ? { apiKey: env.DIALOG_MODEL_API_KEY } : {}),
       structuredOutput: env.DIALOG_MODEL_STRUCTURED === 'true',
     }),
-    table: new FoundryTableGateway(query),
+    table: new FoundryTableGateway(query, async notice =>
+      describeNotice(notice, noticeNames(await scene.load(), characters))
+    ),
     state,
     clock: SYSTEM_CLOCK,
-    source: gmAugmentedSource(new JournalScenePackage(query), state),
+    source: scene,
     characters,
     policies: {
       tiers: { strongAt: 5, successAt: 0, partialAt: -4, badAt: -10 },

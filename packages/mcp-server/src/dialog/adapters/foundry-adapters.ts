@@ -4,6 +4,7 @@
  * every one of them.
  */
 
+import type { NoticeDescription } from '../domain/notices.js';
 import { type ScenePackage, parseScenePackage } from '../domain/scene.js';
 import type {
   GmNotice,
@@ -26,7 +27,16 @@ function lineId(answer: any, what: string): LineId {
 }
 
 export class FoundryTableGateway implements TableGateway {
-  constructor(private readonly query: BridgeQuery) {}
+  private readonly query: BridgeQuery;
+  private readonly describe: (notice: GmNotice) => NoticeDescription | Promise<NoticeDescription>;
+
+  constructor(
+    query: BridgeQuery,
+    describe: (notice: GmNotice) => NoticeDescription | Promise<NoticeDescription>
+  ) {
+    this.query = query;
+    this.describe = describe;
+  }
 
   async postPublic(npc: string, text: string): Promise<LineId> {
     return lineId(
@@ -43,7 +53,7 @@ export class FoundryTableGateway implements TableGateway {
   }
 
   async notifyGm(notice: GmNotice): Promise<void> {
-    await this.query('tedious-gm-mcp.dialogNotifyGm', notice);
+    await this.query('tedious-gm-mcp.dialogNotifyGm', await this.describe(notice));
   }
 
   async withdraw(line: LineId): Promise<boolean> {
@@ -53,7 +63,11 @@ export class FoundryTableGateway implements TableGateway {
 }
 
 export class JournalScenePackage implements ScenePackageSource {
-  constructor(private readonly query: BridgeQuery) {}
+  private readonly query: BridgeQuery;
+
+  constructor(query: BridgeQuery) {
+    this.query = query;
+  }
 
   async load(): Promise<ScenePackage> {
     const raw = await this.query('tedious-gm-mcp.dialogScenePackage');
@@ -65,7 +79,11 @@ export class JournalScenePackage implements ScenePackageSource {
 export class FoundryPlayerCharacters implements PlayerCharacters {
   private byKey = new Map<string, PlayerCharacter>();
 
-  constructor(private readonly query: BridgeQuery) {}
+  private readonly query: BridgeQuery;
+
+  constructor(query: BridgeQuery) {
+    this.query = query;
+  }
 
   async refresh(): Promise<void> {
     const list = await this.query('tedious-gm-mcp.dialogPlayerCharacters');
