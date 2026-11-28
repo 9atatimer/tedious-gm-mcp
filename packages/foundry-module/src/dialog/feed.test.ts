@@ -54,8 +54,6 @@ function fakeFeed(
     user: (id: string) => users.get(id),
     actor: (id: string) => actors.get(id),
     localTargets: () => options.targets ?? [],
-    sceneTokenActor: () => undefined,
-    viewedScene: () => undefined,
     plainText: (html: string) => html.replace(/<[^>]+>/g, '').trim(),
     notify,
   } as unknown as FoundryPort;

@@ -8,8 +8,9 @@
  * - `registerPrivateLine` adds the query a GM client sends to one player's
  *   client, and the confirmation that client asks back. Call it after the
  *   guard; the receiver itself refuses a line the named GM did not send.
- * - `listenForPlayerLines` wires the feed to Foundry's chat hooks and to the
- *   user-activity broadcast. Each handler acts only on the bridged GM client.
+ * - `listenForPlayerLines` wires the feed to Foundry's chat hooks. A
+ *   player's client stamps its targets on its own messages; every other
+ *   handler acts only on the bridged GM client.
  */
 
 import { MODULE_ID } from '../constants.js';
@@ -56,12 +57,8 @@ function actors(): readonly DialogActor[] {
   return world().actors?.contents ?? [];
 }
 
-function sceneTokenActor(sceneId: string, tokenId: string): DialogActor | undefined {
-  return world().scenes?.get(sceneId)?.tokens?.get(tokenId)?.actor ?? undefined;
-}
-
-function viewedScene(userId: string): string | undefined {
-  return world().users?.get(userId)?.viewedScene ?? undefined;
+function localTargets(): readonly (DialogActor | undefined)[] {
+  return [...(world().user?.targets ?? [])].map((t: any) => t?.actor ?? undefined);
 }
 
 function speakerFor(speaker: DialogActor): unknown {
@@ -120,8 +117,7 @@ const foundryPort: FoundryPort = {
   users,
   actor,
   actors,
-  sceneTokenActor,
-  viewedScene,
+  localTargets,
   speakerFor,
   createChatMessage,
   chatMessage,
@@ -166,12 +162,12 @@ export function registerPrivateLine(): void {
   CONFIG.queries[`${MODULE_ID}.dialogPrivateLine`] = t.receivePrivateLine.bind(t) as any;
 }
 
-/** Wire the feed: chat lines, rolls and `!npc` commands, and each user's targets. */
+/** Wire the feed: a player's targets stamped on their message; chat lines, rolls and `!npc` commands. */
 export function listenForPlayerLines(emit: Emit, isBridged: () => boolean): void {
   const feed = new DialogFeed(foundryPort, emit, isBridged);
+  Hooks.on('preCreateChatMessage', feed.onChatMessagePreCreate.bind(feed) as any);
   Hooks.on('createChatMessage', feed.onChatMessageCreated.bind(feed) as any);
   Hooks.on('chatMessage', feed.onChatInput.bind(feed) as any);
-  world().socket?.on('userActivity', feed.onUserActivity.bind(feed));
 }
 
 /** The GM's recent dialog notices, newest last. */

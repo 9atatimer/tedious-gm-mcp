@@ -63,8 +63,7 @@ function fakeTable(local: DialogUser = fakeUser('gm', true)): FakeTable {
     users: () => [...users.values()],
     actor: id => actors.get(id),
     actors: () => [...actors.values()],
-    sceneTokenActor: () => undefined,
-    viewedScene: () => undefined,
+    localTargets: () => [],
     speakerFor: actor => ({ actor: actor.id, alias: actor.name }),
     createChatMessage: async data => {
       posted.push(data);

@@ -2,10 +2,15 @@
  * NPC dialog, the feed adapter (ARCHITECTURE.npc-dialog.md, "Hearing the
  * table"): what the bridged GM client hears at the table, sent to the
  * backend as bridge messages. It decides nothing about a line; the backend
- * does. Foundry is reached only through the injected `FoundryPort`, and no
- * code here runs on a player's client.
+ * does. Foundry is reached only through the injected `FoundryPort`.
+ *
+ * One piece runs on every player's client: it stamps the voiced NPCs that
+ * player targets on the player's own message. Foundry's server binds a
+ * message to its author, so a player can only ever speak for their own
+ * targets; nothing else about targets is trusted (Issue#59).
  */
 
+import { MODULE_ID } from '../constants.js';
 import type { DialogActor, DialogChatMessage, DialogUser, FoundryPort } from './foundry.js';
 import { voicedKey } from './table.js';
 
@@ -14,17 +19,13 @@ import { voicedKey } from './table.js';
 /** A GM command: `!npc` alone or followed by whitespace, in any case. */
 const GM_COMMAND = /^\s*!npc(\s|$)/i;
 const NO_BRIDGE_WARNING = 'NPC dialog: this client does not hold the MCP bridge';
+/** Where a player's client stamps its targets on its own message. */
+const TARGETS_PATH = `flags.${MODULE_ID}.targets`;
 
 // Types
 
 /** Send one bridge message to the backend. */
 export type Emit = (type: string, data: unknown) => void;
-
-/** What the GM client last heard of one user's activity: viewed scene and target token ids. */
-export interface UserActivity {
-  readonly sceneId?: string | undefined;
-  readonly targetIds: readonly string[];
-}
 
 // Helpers
 
@@ -40,20 +41,15 @@ function isString(value: unknown): value is string {
   return typeof value === 'string';
 }
 
-/**
- * A user's activity after one broadcast. A broadcast names a scene, targets,
- * both or neither; a move to another scene drops the old scene's targets.
- */
-export function nextActivity(
-  seen: UserActivity | undefined,
-  data: Readonly<Record<string, unknown>>
-): UserActivity {
-  const named = 'sceneId' in data;
-  const sceneId = named ? (isString(data.sceneId) ? data.sceneId : undefined) : seen?.sceneId;
-  const moved = named && sceneId !== seen?.sceneId;
-  const kept = moved ? [] : (seen?.targetIds ?? []);
-  const targetIds = Array.isArray(data.targets) ? data.targets.filter(isString) : kept;
-  return { sceneId, targetIds };
+/** The voiced NPC keys of the targeted actors; other actors are dropped. */
+export function targetKeys(targets: readonly (DialogActor | undefined)[]): string[] {
+  return targets.map(voicedKey).filter(isString);
+}
+
+/** The targets a message's author stamped on it: its string keys, else none. */
+export function stampedTargets(flags: Readonly<Record<string, unknown>> | undefined): string[] {
+  const stamp = (flags?.[MODULE_ID] as { targets?: unknown } | undefined)?.targets;
+  return Array.isArray(stamp) ? stamp.filter(isString) : [];
 }
 
 /** A roll as it travels: its JSON form when it has one, else as it is. */
@@ -64,11 +60,8 @@ export function rollData(roll: unknown): unknown {
 
 // Flow
 
-/** The Foundry hooks the bridged GM client listens on, bound to one Foundry port. */
+/** The Foundry hooks the dialog listens on, bound to one Foundry port. */
 export class DialogFeed {
-  /** Each user's activity, by user id, as the user-activity broadcast reported it. */
-  private readonly activity = new Map<string, UserActivity>();
-
   private readonly port: FoundryPort;
   private readonly emit: Emit;
   private readonly isBridged: () => boolean;
@@ -79,6 +72,16 @@ export class DialogFeed {
     this.isBridged = isBridged;
   }
 
+  /**
+   * `preCreateChatMessage`, on the creating client: a player's own message
+   * carries the voiced NPCs that player targets. A GM's message is not stamped.
+   */
+  onChatMessagePreCreate(msg: DialogChatMessage): void {
+    const me = this.port.localUser();
+    if (!me || me.isGM) return;
+    msg.updateSource?.({ [TARGETS_PATH]: targetKeys(this.port.localTargets()) });
+  }
+
   /** `createChatMessage`: forward a player's chat line or roll, spoken as their own character. */
   onChatMessageCreated(msg: DialogChatMessage): void {
     if (!this.isBridgedGm()) return;
@@ -86,7 +89,7 @@ export class DialogFeed {
     if (!author || author.isGM) return;
     const speaker = this.port.actor(msg.speaker?.actor ?? '') ?? author.character;
     if (!speaksAs(speaker, author)) return;
-    const targeted = this.targetedBy(author.id);
+    const targeted = stampedTargets(msg.flags);
     if ((msg.rolls?.length ?? 0) > 0) {
       // A roll card, even a private one; only the backend's game system reads it.
       this.emit('dialog-roll', {
@@ -116,30 +119,7 @@ export class DialogFeed {
     return false;
   }
 
-  /**
-   * Foundry's `userActivity` socket event, heard on the GM client: keep each
-   * user's viewed scene and target token ids. Foundry resolves another user's
-   * targets only on the scene this client views, so they are kept as ids.
-   */
-  onUserActivity(userId: string, data: unknown): void {
-    if (!this.port.localUser()?.isGM || typeof data !== 'object' || data === null) return;
-    this.activity.set(
-      userId,
-      nextActivity(this.activity.get(userId), data as Readonly<Record<string, unknown>>)
-    );
-  }
-
   private isBridgedGm(): boolean {
     return !!this.port.localUser()?.isGM && this.isBridged();
-  }
-
-  /** The voiced NPC keys of the tokens a user targets, on the scene that user views. */
-  private targetedBy(userId: string): string[] {
-    const seen = this.activity.get(userId);
-    const sceneId = seen?.sceneId ?? this.port.viewedScene(userId);
-    if (!seen || !sceneId) return [];
-    return seen.targetIds
-      .map(id => voicedKey(this.port.sceneTokenActor(sceneId, id)))
-      .filter(isString);
   }
 }

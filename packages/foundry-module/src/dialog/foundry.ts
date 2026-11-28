@@ -49,6 +49,8 @@ export interface DialogChatMessage {
   readonly rolls?: readonly unknown[];
   readonly flags?: Record<string, unknown>;
   delete?(): Promise<unknown>;
+  /** Change a message before it is created; only in `preCreateChatMessage`. */
+  updateSource?(changes: Record<string, unknown>): unknown;
 }
 
 /** A document that carries flags: a journal entry. */
@@ -73,10 +75,8 @@ export interface FoundryPort {
   users(): readonly DialogUser[];
   actor(id: string): DialogActor | undefined;
   actors(): readonly DialogActor[];
-  /** The actor of a token on a scene, whether or not this client views it. */
-  sceneTokenActor(sceneId: string, tokenId: string): DialogActor | undefined;
-  /** The scene a user views, as Foundry last heard it. */
-  viewedScene(userId: string): string | undefined;
+  /** The actors of the tokens this client's user targets. */
+  localTargets(): readonly (DialogActor | undefined)[];
   /** The chat speaker for an actor, with its token on this client's viewed scene. */
   speakerFor(actor: DialogActor): unknown;
   createChatMessage(data: NewChatMessage): Promise<{ id?: string } | undefined>;
