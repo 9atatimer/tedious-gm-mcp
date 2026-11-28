@@ -69,11 +69,15 @@ export class DialogFeed {
   /** Each user's activity, by user id, as the user-activity broadcast reported it. */
   private readonly activity = new Map<string, UserActivity>();
 
-  constructor(
-    private readonly port: FoundryPort,
-    private readonly emit: Emit,
-    private readonly isBridged: () => boolean
-  ) {}
+  private readonly port: FoundryPort;
+  private readonly emit: Emit;
+  private readonly isBridged: () => boolean;
+
+  constructor(port: FoundryPort, emit: Emit, isBridged: () => boolean) {
+    this.port = port;
+    this.emit = emit;
+    this.isBridged = isBridged;
+  }
 
   /** `createChatMessage`: forward a player's chat line or roll, spoken as their own character. */
   onChatMessageCreated(msg: DialogChatMessage): void {

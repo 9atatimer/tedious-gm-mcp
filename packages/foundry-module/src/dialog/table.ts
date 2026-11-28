@@ -114,7 +114,11 @@ export class DialogTable {
   /** The GM's recent dialog notices, newest last. */
   private readonly noticeLog: string[] = [];
 
-  constructor(private readonly port: FoundryPort) {}
+  private readonly port: FoundryPort;
+
+  constructor(port: FoundryPort) {
+    this.port = port;
+  }
 
   /** Post a line in public chat, spoken by the voiced NPC. */
   async postPublic(data: { npc: string; text: string }): Promise<Posted> {
