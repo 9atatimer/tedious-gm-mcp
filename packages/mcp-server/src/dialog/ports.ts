@@ -8,6 +8,7 @@
 import type { CheckState } from './domain/checks.js';
 import type { CharacterTraits } from './domain/disposition.js';
 import type { CharacterKey } from './domain/knowledge.js';
+import type { Additions } from './domain/gm-commands.js';
 import type { Approach, Difficulty, FactId, NpcKey, ScenePackage } from './domain/scene.js';
 
 // Values that cross the ports
@@ -30,9 +31,25 @@ export interface Exchange {
 
 /** A GM-only notice. Never posted to chat. */
 export type GmNotice =
-  | { readonly kind: 'escalation'; readonly npc: NpcKey; readonly character: CharacterKey; readonly fact: FactId; readonly line: string }
-  | { readonly kind: 'replaced'; readonly npc: NpcKey; readonly character: CharacterKey; readonly rule: string }
-  | { readonly kind: 'taken-back-addressed'; readonly npc: NpcKey; readonly character: CharacterKey; readonly line: string }
+  | {
+      readonly kind: 'escalation';
+      readonly npc: NpcKey;
+      readonly character: CharacterKey;
+      readonly fact: FactId;
+      readonly line: string;
+    }
+  | {
+      readonly kind: 'replaced';
+      readonly npc: NpcKey;
+      readonly character: CharacterKey;
+      readonly rule: string;
+    }
+  | {
+      readonly kind: 'taken-back-addressed';
+      readonly npc: NpcKey;
+      readonly character: CharacterKey;
+      readonly line: string;
+    }
   | { readonly kind: 'unjudged-roll'; readonly npc: NpcKey; readonly character: CharacterKey }
   | { readonly kind: 'ai-unavailable'; readonly npc: NpcKey; readonly character: CharacterKey };
 
@@ -67,6 +84,12 @@ export interface DialogState {
   readonly aiLines: ReadonlySet<LineId>;
   /** When each NPC was last addressed, for the conversation window. */
   readonly lastAddressedAt: ReadonlyMap<NpcKey, number>;
+  /** True while the GM has the scene running, so ambient lines are posted. */
+  readonly running: boolean;
+  /** Facts and instructions the GM added during the scene. */
+  readonly additions: Additions;
+  /** How many ambient lines have been posted, to rotate through them. */
+  readonly ambientPosted: number;
 }
 
 // Ports

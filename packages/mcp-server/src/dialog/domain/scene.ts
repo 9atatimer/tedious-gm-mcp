@@ -70,6 +70,8 @@ export interface VoicedNpc {
   readonly biases: readonly Bias[];
   readonly relationships: readonly Relationship[];
   readonly deflections: readonly string[];
+  /** What the GM has told this NPC during the scene; empty in a package. */
+  readonly instructions: readonly string[];
 }
 
 export interface AmbientLine {
@@ -130,12 +132,17 @@ function toVoicedNpc(key: NpcKey, raw: any): VoicedNpc {
     wants: text(raw?.wants),
     fears: text(raw?.fears),
     biases: Array.isArray(raw?.biases)
-      ? raw.biases.map((b: any) => ({ toward: text(b?.toward), attitude: text(b?.attitude), why: text(b?.why) }))
+      ? raw.biases.map((b: any) => ({
+          toward: text(b?.toward),
+          attitude: text(b?.attitude),
+          why: text(b?.why),
+        }))
       : [],
     relationships: Array.isArray(raw?.relationships)
       ? raw.relationships.map((r: any) => ({ with: text(r?.with), kind: text(r?.kind) }))
       : [],
     deflections: strings(raw?.deflections),
+    instructions: [],
   };
 }
 
@@ -148,30 +155,41 @@ function factProblems(raw: any, npcKeys: readonly NpcKey[]): string[] {
   const problems: string[] = [];
   if (!text(raw?.id).trim()) problems.push(`${id}: a fact needs an id`);
   if (strings(raw?.knownBy).length === 0) problems.push(`${id}: a fact needs at least one holder`);
-  if (!isFactTier(raw?.tier)) problems.push(`${id}: tier "${raw?.tier}" is not public, guarded or secret`);
+  if (!isFactTier(raw?.tier))
+    problems.push(`${id}: tier "${raw?.tier}" is not public, guarded or secret`);
   for (const holder of strings(raw?.knownBy)) {
-    if (holder !== EVERY_VOICED_NPC && !npcKeys.includes(holder)) problems.push(`${id}: holder "${holder}" has no dossier`);
+    if (holder !== EVERY_VOICED_NPC && !npcKeys.includes(holder))
+      problems.push(`${id}: holder "${holder}" has no dossier`);
   }
   if (raw?.tier === 'guarded') {
     const approaches = strings(raw?.unlock?.approaches);
     if (approaches.length === 0) problems.push(`${id}: a guarded fact needs at least one approach`);
-    for (const a of approaches) if (!isApproach(a)) problems.push(`${id}: approach "${a}" is not one of ${APPROACHES.join(', ')}`);
-    if (raw?.unlock?.difficulty === undefined) problems.push(`${id}: a guarded fact needs a difficulty`);
-    else if (!isDifficulty(raw.unlock.difficulty)) problems.push(`${id}: difficulty "${raw.unlock.difficulty}" is not easy, moderate or hard`);
+    for (const a of approaches)
+      if (!isApproach(a))
+        problems.push(`${id}: approach "${a}" is not one of ${APPROACHES.join(', ')}`);
+    if (raw?.unlock?.difficulty === undefined)
+      problems.push(`${id}: a guarded fact needs a difficulty`);
+    else if (!isDifficulty(raw.unlock.difficulty))
+      problems.push(`${id}: difficulty "${raw.unlock.difficulty}" is not easy, moderate or hard`);
     if (!text(raw?.hint)) problems.push(`${id}: a guarded fact needs a hint`);
   }
   if (raw?.tier === 'guarded' || raw?.tier === 'secret') {
     const telltales = strings(raw?.telltales);
-    if (telltales.length === 0) problems.push(`${id}: a ${raw.tier} fact needs at least one telltale`);
+    if (telltales.length === 0)
+      problems.push(`${id}: a ${raw.tier} fact needs at least one telltale`);
     if (telltales.some(t => isBlank(t))) problems.push(`${id}: a telltale is blank`);
   }
   return problems;
 }
 
 function toFact(raw: any, npcKeys: readonly NpcKey[]): Fact {
-  const unlock = raw?.tier === 'guarded'
-    ? { approaches: strings(raw.unlock?.approaches).filter(isApproach), difficulty: raw.unlock?.difficulty as Difficulty }
-    : undefined;
+  const unlock =
+    raw?.tier === 'guarded'
+      ? {
+          approaches: strings(raw.unlock?.approaches).filter(isApproach),
+          difficulty: raw.unlock?.difficulty as Difficulty,
+        }
+      : undefined;
   return {
     id: text(raw.id),
     tier: raw.tier as FactTier,
@@ -190,7 +208,9 @@ function telltaleLeaks(rawFacts: any[], publicTexts: { where: string; text: stri
   const problems: string[] = [];
   for (const f of rawFacts.filter(x => x?.tier === 'guarded' || x?.tier === 'secret')) {
     for (const t of strings(f?.telltales).filter(x => !isBlank(x))) {
-      for (const p of publicTexts) if (containsPhrase(p.text, t)) problems.push(`${text(f?.id)}: telltale "${t}" appears in ${p.where}`);
+      for (const p of publicTexts)
+        if (containsPhrase(p.text, t))
+          problems.push(`${text(f?.id)}: telltale "${t}" appears in ${p.where}`);
     }
   }
   return problems;
@@ -198,13 +218,16 @@ function telltaleLeaks(rawFacts: any[], publicTexts: { where: string; text: stri
 
 /** Load a scene package from its JSON shape, refusing one that breaks any invariant. */
 export function parseScenePackage(raw: unknown): ScenePackage {
-  if (raw === null || typeof raw !== 'object') throw new ScenePackageError(['a scene package must be an object']);
+  if (raw === null || typeof raw !== 'object')
+    throw new ScenePackageError(['a scene package must be an object']);
   const r = raw as any;
   const npcKeys: NpcKey[] = Object.keys(r?.npcs ?? {});
   const problems: string[] = [];
 
   const voicedNpcs = npcKeys.map(k => toVoicedNpc(k, r.npcs[k]));
-  for (const npc of voicedNpcs) if (npc.deflections.length === 0) problems.push(`${npc.key}: a voiced NPC needs at least one deflection`);
+  for (const npc of voicedNpcs)
+    if (npc.deflections.length === 0)
+      problems.push(`${npc.key}: a voiced NPC needs at least one deflection`);
 
   const rawFacts: any[] = Array.isArray(r?.facts) ? r.facts : [];
   for (const f of rawFacts) problems.push(...factProblems(f, npcKeys));
@@ -217,18 +240,28 @@ export function parseScenePackage(raw: unknown): ScenePackage {
 
   const rawRumours: any[] = Array.isArray(r?.rumors ?? r?.rumours) ? (r.rumors ?? r.rumours) : [];
   for (const rumour of rawRumours) {
-    for (const k of strings(rumour?.spreadBy)) if (!npcKeys.includes(k)) problems.push(`${text(rumour?.id)}: spreader "${k}" has no dossier`);
+    for (const k of strings(rumour?.spreadBy))
+      if (!npcKeys.includes(k))
+        problems.push(`${text(rumour?.id)}: spreader "${k}" has no dossier`);
   }
 
   const rawAmbient: any[] = Array.isArray(r?.ambient) ? r.ambient : [];
-  for (const a of rawAmbient) if (!npcKeys.includes(text(a?.npc))) problems.push(`ambient line: NPC "${text(a?.npc)}" has no dossier`);
+  for (const a of rawAmbient)
+    if (!npcKeys.includes(text(a?.npc)))
+      problems.push(`ambient line: NPC "${text(a?.npc)}" has no dossier`);
 
-  problems.push(...telltaleLeaks(rawFacts, [
-    ...rawFacts.filter(f => f?.tier === 'public').map(f => ({ where: text(f?.id), text: text(f?.text) })),
-    ...rawRumours.map(x => ({ where: text(x?.id), text: text(x?.text) })),
-    ...rawAmbient.map((a, i) => ({ where: `ambient line ${i + 1}`, text: text(a?.line) })),
-    ...voicedNpcs.flatMap(n => n.deflections.map((d, i) => ({ where: `${n.key} deflection ${i + 1}`, text: d }))),
-  ]));
+  problems.push(
+    ...telltaleLeaks(rawFacts, [
+      ...rawFacts
+        .filter(f => f?.tier === 'public')
+        .map(f => ({ where: text(f?.id), text: text(f?.text) })),
+      ...rawRumours.map(x => ({ where: text(x?.id), text: text(x?.text) })),
+      ...rawAmbient.map((a, i) => ({ where: `ambient line ${i + 1}`, text: text(a?.line) })),
+      ...voicedNpcs.flatMap(n =>
+        n.deflections.map((d, i) => ({ where: `${n.key} deflection ${i + 1}`, text: d }))
+      ),
+    ])
+  );
 
   if (problems.length > 0) throw new ScenePackageError(problems);
 
@@ -237,7 +270,12 @@ export function parseScenePackage(raw: unknown): ScenePackage {
     setting: Object.fromEntries(Object.entries(r.setting ?? {}).map(([k, v]) => [k, text(v)])),
     voicedNpcs,
     facts: rawFacts.map(f => toFact(f, npcKeys)),
-    rumours: rawRumours.map(x => ({ id: text(x.id), truth: x.truth === true, text: text(x.text), spreadBy: strings(x.spreadBy) })),
+    rumours: rawRumours.map(x => ({
+      id: text(x.id),
+      truth: x.truth === true,
+      text: text(x.text),
+      spreadBy: strings(x.spreadBy),
+    })),
     ambient: rawAmbient.map(a => ({ npc: text(a.npc), line: text(a.line) })),
     outOfSetting: strings(r.outOfSetting).filter(t => !isBlank(t)),
   };
