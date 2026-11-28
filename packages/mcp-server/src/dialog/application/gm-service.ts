@@ -42,12 +42,41 @@ export function noticeNames(pkg: ScenePackage, characters: PlayerCharacters): Na
   return { npc: key => npcName(pkg, key), character: key => pcName(characters, key) };
 }
 
-/** Words a GM notice with the names in the current scene and at the table. */
+/**
+ * The names to word a notice with: from the scene when it loads, else each
+ * NPC by its raw key. Never throws.
+ */
+async function namesNow(scene: ScenePackageSource, characters: PlayerCharacters): Promise<Names> {
+  try {
+    return noticeNames(await scene.load(), characters);
+  } catch {
+    return { npc: key => key, character: key => pcName(characters, key) };
+  }
+}
+
+async function wordNotice(
+  notice: GmNotice,
+  scene: ScenePackageSource,
+  characters: PlayerCharacters
+): Promise<NoticeDescription> {
+  return describeNotice(notice, await namesNow(scene, characters));
+}
+
+/**
+ * Words a GM notice with the names in the current scene and at the table.
+ * Each notice is worded once, however many sinks ask; a scene that cannot be
+ * loaded words it with raw keys, so the notice is never lost.
+ */
 export function noticeDescriber(
   scene: ScenePackageSource,
   characters: PlayerCharacters
 ): (notice: GmNotice) => Promise<NoticeDescription> {
-  return async notice => describeNotice(notice, noticeNames(await scene.load(), characters));
+  const worded = new WeakMap<GmNotice, Promise<NoticeDescription>>();
+  return notice => {
+    const words = worded.get(notice) ?? wordNotice(notice, scene, characters);
+    worded.set(notice, words);
+    return words;
+  };
 }
 
 /** One titled part of the status line. */
