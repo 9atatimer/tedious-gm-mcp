@@ -5,13 +5,14 @@
 
 import { nextAmbient } from '../domain/ambient.js';
 import { type GmView, gmView, unloadedView } from '../domain/gm-view.js';
-import type { Names } from '../domain/notices.js';
+import { type Names, type NoticeDescription, describeNotice } from '../domain/notices.js';
 import { dispositionLabel } from '../domain/prompt.js';
 import { applyGmCommand, parseGmCommand, withAdditions } from '../domain/gm-commands.js';
 import type { ScenePackage } from '../domain/scene.js';
 import type {
   DialogState,
   DialogStateStore,
+  GmNotice,
   PlayerCharacters,
   ScenePackageSource,
 } from '../ports.js';
@@ -39,6 +40,14 @@ function pcName(characters: PlayerCharacters, key: string): string {
 /** The names a GM notice uses: NPCs by their scene names, characters by theirs. */
 export function noticeNames(pkg: ScenePackage, characters: PlayerCharacters): Names {
   return { npc: key => npcName(pkg, key), character: key => pcName(characters, key) };
+}
+
+/** Words a GM notice with the names in the current scene and at the table. */
+export function noticeDescriber(
+  scene: ScenePackageSource,
+  characters: PlayerCharacters
+): (notice: GmNotice) => Promise<NoticeDescription> {
+  return async notice => describeNotice(notice, noticeNames(await scene.load(), characters));
 }
 
 /** One titled part of the status line. */

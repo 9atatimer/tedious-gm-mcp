@@ -20,15 +20,12 @@ import {
   gmAugmentedSource,
   gmSnapshot,
   handleGmLine,
-  noticeNames,
+  noticeDescriber,
   tickAmbient,
 } from './application/gm-service.js';
-import { describeNotice } from './domain/notices.js';
 import { ConsoleTable } from './adapters/console-table.js';
 import { WebConsole } from './adapters/web-console.js';
 import { randomUUID } from 'node:crypto';
-import type { GmNotice, PlayerCharacters, ScenePackageSource } from './ports.js';
-import type { NoticeDescription } from './domain/notices.js';
 import { OpenAiCompatModel } from './adapters/openai-compat-model.js';
 import {
   type DialogDeps,
@@ -90,12 +87,9 @@ export function consolePortFrom(env: NodeJS.ProcessEnv): ConsolePort {
     : { kind: 'invalid', value: raw };
 }
 
-/** Words a GM notice with the names in the current scene and at the table. */
-function describerFor(
-  scene: ScenePackageSource,
-  characters: PlayerCharacters
-): (notice: GmNotice) => Promise<NoticeDescription> {
-  return async notice => describeNotice(notice, noticeNames(await scene.load(), characters));
+/** A line typed in the GM console, as a GM command: `!npc` is added when missing. */
+export function gmCommandText(text: string): string {
+  return text.startsWith('!npc') ? text : `!npc ${text}`;
 }
 
 export function startDialog({
@@ -119,7 +113,7 @@ export function startDialog({
   const characters = new FoundryPlayerCharacters(query);
   const state = new MemoryStateStore();
   const scene = gmAugmentedSource(new JournalScenePackage(query), state);
-  const describe = describerFor(scene, characters);
+  const describe = noticeDescriber(scene, characters);
   const foundryTable = new FoundryTableGateway(query, describe);
   const consoleAt = consolePortFrom(env);
   if (consoleAt.kind === 'invalid') {
@@ -140,7 +134,7 @@ export function startDialog({
     },
     command: async text => {
       await characters.refresh();
-      await handleGmLine(text.startsWith('!npc') ? text : `!npc ${text}`, deps);
+      await handleGmLine(gmCommandText(text), deps);
     },
   });
   const deps: DialogDeps = {
