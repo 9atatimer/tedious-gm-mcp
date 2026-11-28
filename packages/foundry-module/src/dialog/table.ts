@@ -15,6 +15,9 @@ const PRIVATE_LINE_TIMEOUT_MS = 10000;
 const CONFIRM_QUERY = `${MODULE_ID}.dialogConfirmPrivate`;
 const CONFIRM_TIMEOUT_MS = 5000;
 
+const NOTICE_LOG_LIMIT = 50;
+const NOTICE_PREFIX = 'NPC dialog: ';
+
 const HTML_ESCAPES: Readonly<Record<string, string>> = {
   '&': '&amp;',
   '<': '&lt;',
@@ -29,6 +32,12 @@ const HTML_ESCAPES: Readonly<Record<string, string>> = {
 export interface Posted {
   id?: string | undefined;
   error?: string;
+}
+
+/** A GM notice, worded by the backend. */
+export interface WordedNotice {
+  text: string;
+  urgent: boolean;
 }
 
 /** What the GM client sends a player's client for one private line. */
@@ -72,6 +81,9 @@ export function chatLogEntry(
 export class DialogTable {
   /** Private lines this GM client has sent, by line id, so a receiver can confirm them. */
   private readonly sentPrivate = new Map<string, string>();
+
+  /** The GM's recent dialog notices, newest last. */
+  private readonly noticeLog: string[] = [];
 
   constructor(private readonly port: FoundryPort) {}
 
@@ -140,6 +152,25 @@ export class DialogTable {
     if (confirmed !== true) throw new Error('This private NPC line was not sent by the GM');
     this.port.appendToChatLog(chatLogEntry(data.speaker, data.img, data.text, 'to you only'));
     return { shown: true };
+  }
+
+  /** Show a GM notice as the backend worded it: urgent ones stay until dismissed. */
+  async notifyGm(notice: WordedNotice): Promise<{ success: true }> {
+    this.logNotice(notice.text);
+    this.port.notify(notice.urgent ? 'warn' : 'info', `${NOTICE_PREFIX}${notice.text}`, {
+      permanent: notice.urgent,
+    });
+    return { success: true };
+  }
+
+  /** The GM's recent dialog notices, newest last. */
+  notices(): readonly string[] {
+    return this.noticeLog;
+  }
+
+  private logNotice(text: string): void {
+    this.noticeLog.push(`${this.port.timeOfDay()} ${text}`);
+    if (this.noticeLog.length > NOTICE_LOG_LIMIT) this.noticeLog.shift();
   }
 
   private voicedActor(npc: string): DialogActor | undefined {
