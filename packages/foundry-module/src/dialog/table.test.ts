@@ -162,3 +162,68 @@ describe('private lines, sent', () => {
     expect(t.chatLog).toEqual([]);
   });
 });
+
+describe('private lines, received', () => {
+  const line = { line: 'private-1', from: 'gm', speaker: 'Tobin', img: 't.png', text: 'Psst.' };
+
+  function receiver(gmAnswer: unknown) {
+    const ann = fakeUser('ann', false);
+    const t = fakeTable(ann);
+    const gm = fakeUser('gm', true, { query: vi.fn(async () => gmAnswer) });
+    const mallory = fakeUser('mallory', false, { query: vi.fn(async () => true) });
+    t.users.set('gm', gm).set('mallory', mallory);
+    return { t, gm, mallory, table: new DialogTable(t.port) };
+  }
+
+  it('Given a line the GM really sent, When the player receives it, Then the GM is asked and the line is shown to that player only', async () => {
+    const { t, gm, table } = receiver(true);
+    expect(await table.receivePrivateLine(line)).toEqual({ shown: true });
+    expect(gm.query).toHaveBeenCalledWith(
+      `${Q}.dialogConfirmPrivate`,
+      { line: 'private-1', text: 'Psst.' },
+      { timeout: 5000 }
+    );
+    expect(t.chatLog).toHaveLength(1);
+    expect(t.chatLog[0]).toContain('to you only');
+  });
+
+  it('Given a line the GM did not send, When a player receives it, Then it is refused', async () => {
+    const { t, table } = receiver(false);
+    await expect(table.receivePrivateLine(line)).rejects.toThrow(/not sent by the GM/);
+    expect(t.chatLog).toEqual([]);
+  });
+
+  it('Given a line naming a player as its sender, When a player receives it, Then it is refused without asking that player', async () => {
+    const { t, mallory, table } = receiver(true);
+    await expect(table.receivePrivateLine({ ...line, from: 'mallory' })).rejects.toThrow(
+      /not sent by the GM/
+    );
+    expect(mallory.query).not.toHaveBeenCalled();
+    expect(t.chatLog).toEqual([]);
+  });
+
+  it('Given the GM client that sent a line, When a receiver asks back, Then the line confirms end to end', async () => {
+    const gmUser = fakeUser('gm', true);
+    const gmSide = fakeTable(gmUser);
+    gmSide.actors.set('npc1', voiced('npc1', 'Tobin', 'tobin'));
+    gmSide.actors.set('pc1', character('pc1', 'Ann', 'ann'));
+    const gmTable = new DialogTable(gmSide.port);
+    const annSide = fakeTable(fakeUser('ann', false));
+    const annTable = new DialogTable(annSide.port);
+    annSide.users.set(
+      'gm',
+      fakeUser('gm', true, {
+        query: vi.fn(async (_name: string, d: unknown) => gmTable.confirmPrivate(d as never)),
+      })
+    );
+    gmSide.users.set(
+      'ann',
+      fakeUser('ann', false, {
+        query: vi.fn(async (_name: string, d: unknown) => annTable.receivePrivateLine(d as never)),
+      })
+    );
+    const out = await gmTable.postPrivate({ npc: 'tobin', text: 'Psst.', to: 'pc1' });
+    expect(out.id).toBeTruthy();
+    expect(annSide.chatLog).toHaveLength(1);
+  });
+});
