@@ -2,6 +2,7 @@ import { EventEmitter } from 'node:events';
 import { describe, expect, it, vi } from 'vitest';
 import { settle } from '../testing/fakes.js';
 import { BODY_LIMIT, WebConsole, readBody } from './web-console.js';
+import { consolePage } from './web-console-page.js';
 
 const view = { running: false, npcs: [], dispositions: [], unlocks: [] };
 
@@ -277,5 +278,15 @@ describe('readBody', () => {
     stream.emit('data', 'too long');
     stream.emit('end');
     expect(await body).toBeNull();
+  });
+});
+
+describe('consolePage', () => {
+  it('Given a view that names a problem, When the page renders it, Then the problem is shown as text and the notices still render', () => {
+    const page = consolePage('tok');
+    expect(page).toContain('id="problem"');
+    expect(page).toContain('.textContent = v.problem');
+    // Notices render before anything that reads the scene view.
+    expect(page.indexOf("getElementById('notices')")).toBeLessThan(page.indexOf('v.npcs'));
   });
 });

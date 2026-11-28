@@ -243,4 +243,22 @@ describe('gmSnapshot', () => {
       expect.objectContaining({ npc: 'Tobin', character: 'Ann' })
     );
   });
+
+  it('Given no scene package can be loaded, When the GM console asks, Then it gets an empty view that says why', async () => {
+    const view = await gmSnapshot({
+      ...deps,
+      source: {
+        load: async () => {
+          throw new Error('No scene package is loaded in the world');
+        },
+      },
+    });
+    expect(view).toEqual({
+      running: false,
+      npcs: [],
+      dispositions: [],
+      unlocks: [],
+      problem: 'No scene package is loaded in the world',
+    });
+  });
 });
