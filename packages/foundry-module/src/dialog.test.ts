@@ -215,3 +215,49 @@ describe('rolls and GM commands', () => {
     expect(emit).not.toHaveBeenCalled();
   });
 });
+
+describe('targets travel with the message', () => {
+  it("Given a player targeting an NPC, When their client creates a message, Then the NPC's key is stamped on it", () => {
+    const ann = user('ann', false, {
+      targets: new Set([
+        { actor: { getFlag: () => ({ key: 'tobin' }) } },
+        { actor: { getFlag: () => undefined } },
+      ]),
+    });
+    users.set('ann', ann);
+    setMe(ann);
+    listenForPlayerLines(vi.fn(), () => false);
+    const msg = { updateSource: vi.fn() };
+    hooks.preCreateChatMessage!(msg);
+    expect(msg.updateSource).toHaveBeenCalledWith({ 'flags.tedious-gm-mcp.targets': ['tobin'] });
+  });
+
+  it('Given a stamped message, When the GM client forwards it, Then the stamped targets are used, not the GM view of the author', () => {
+    const gm = user('gm', true);
+    const ann = user('ann', false);
+    users.set('gm', gm).set('ann', ann);
+    actors.set('pcA', {
+      id: 'pcA',
+      type: 'character',
+      testUserPermission: (u: any) => u.id === 'ann',
+    });
+    setMe(gm);
+    const emit = vi.fn();
+    listenForPlayerLines(emit, () => true);
+    hooks.createChatMessage!({
+      author: ann,
+      content: '',
+      speaker: { actor: 'pcA' },
+      whisper: [],
+      rolls: [{ total: 20 }],
+      flags: {
+        dnd5e: { roll: { type: 'skill', skillId: 'per' } },
+        'tedious-gm-mcp': { targets: ['tobin'] },
+      },
+    });
+    expect(emit).toHaveBeenCalledWith(
+      'dialog-roll',
+      expect.objectContaining({ targeted: ['tobin'] })
+    );
+  });
+});
