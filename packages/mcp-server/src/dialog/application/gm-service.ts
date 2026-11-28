@@ -4,7 +4,7 @@
  */
 
 import { nextAmbient } from '../domain/ambient.js';
-import { type GmView, gmView } from '../domain/gm-view.js';
+import { type GmView, gmView, unloadedView } from '../domain/gm-view.js';
 import type { Names } from '../domain/notices.js';
 import { dispositionLabel } from '../domain/prompt.js';
 import { applyGmCommand, parseGmCommand, withAdditions } from '../domain/gm-commands.js';
@@ -124,10 +124,19 @@ export async function tickAmbient(
   await deps.table.postPublic(next.line.npc, next.line.line);
 }
 
-/** What the GM console shows: the scene as it stands, by name. */
+/**
+ * What the GM console shows: the scene as it stands, by name. When the scene
+ * package cannot be loaded, an empty view that says why; it never throws for that.
+ */
 export async function gmSnapshot(
   deps: Pick<DialogDeps, 'source' | 'state' | 'characters'>
 ): Promise<GmView> {
-  const pkg = await deps.source.load();
+  let pkg: ScenePackage;
+  try {
+    pkg = await deps.source.load();
+  } catch (error) {
+    const problem = error instanceof Error ? error.message : String(error);
+    return unloadedView(deps.state.get().running, problem);
+  }
   return gmView(deps.state.get(), pkg, noticeNames(pkg, deps.characters));
 }

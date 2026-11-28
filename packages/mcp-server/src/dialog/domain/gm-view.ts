@@ -23,6 +23,8 @@ export interface GmView {
     label: string;
   }[];
   readonly unlocks: readonly { character: string; fact: string }[];
+  /** Why the scene cannot be shown, when it cannot. */
+  readonly problem?: string;
 }
 
 /** The part of the dialog state the GM's view reads. */
@@ -34,7 +36,12 @@ export interface ViewedState {
   readonly checks: { readonly unlocks: Unlocks };
 }
 
-// Entry point
+// Entry points
+
+/** What the GM sees when the scene package cannot be loaded: nothing of the scene, and why. */
+export function unloadedView(running: boolean, problem: string): GmView {
+  return { running, npcs: [], dispositions: [], unlocks: [], problem };
+}
 
 /** What the GM sees of the scene right now. */
 export function gmView(state: ViewedState, pkg: ScenePackage, names: Names): GmView {

@@ -30,6 +30,8 @@ td.actions { text-align:right; white-space:nowrap; }
 #notices li { padding:6px 4px; border-bottom:1px solid var(--line); }
 #notices li.urgent { color:var(--warn); }
 #notices time { color:var(--dim); margin-right:8px; }
+#problem { color:var(--warn); margin:0; padding:10px 20px 0; font:14px system-ui, sans-serif; }
+#problem:empty { display:none; }
 form { display:flex; gap:8px; }
 input { flex:1; font:14px ui-monospace, monospace; background:#120f0c; color:var(--ink); border:1px solid var(--line); border-radius:6px; padding:6px 8px; }
 @media (max-width: 760px) { main { grid-template-columns:1fr; } }
@@ -58,15 +60,16 @@ function rows(id, items, render, none) {
   if (!items.length) body.firstChild.append(el('td', 'dim', none));
 }
 function render(data) {
+  const list = document.getElementById('notices');
+  list.replaceChildren(...data.notices.slice().reverse().map(n => { const li = el('li', n.urgent ? 'urgent' : ''); li.append(el('time', '', new Date(n.at).toLocaleTimeString()), n.text); return li; }));
   const v = data.view;
+  document.getElementById('problem').textContent = v.problem || '';
   const run = document.getElementById('running');
   run.textContent = v.running ? 'Scene running' : 'Scene stopped';
   run.className = 'pill' + (v.running ? ' on' : '');
   rows('npcs', v.npcs, npcRow, 'No scene package loaded');
   rows('dispositions', v.dispositions, d => { const tr = el('tr'); tr.append(el('td', '', d.npc), el('td', 'dim', 'toward'), el('td', '', d.character), el('td', '', d.label + ' (' + d.value + ')')); return tr; }, 'Nobody has spoken yet');
   rows('unlocks', v.unlocks, u => { const tr = el('tr'); tr.append(el('td', '', u.character), el('td', '', u.fact)); return tr; }, 'Nothing unlocked');
-  const list = document.getElementById('notices');
-  list.replaceChildren(...data.notices.slice().reverse().map(n => { const li = el('li', n.urgent ? 'urgent' : ''); li.append(el('time', '', new Date(n.at).toLocaleTimeString()), n.text); return li; }));
 }
 async function refresh() {
   try { const r = await fetch('/api/view', { headers: H }); if (r.ok) render(await r.json()); } catch (e) { /* the backend restarted; the next tick retries */ }
@@ -89,6 +92,7 @@ export function consolePage(token: string): string {
 <button onclick="command('!npc start')">Start chatter</button>
 <button onclick="command('!npc stop')">Stop chatter</button>
 <button onclick="command('!npc overrule')">Overrule last line</button></header>
+<p id="problem"></p>
 <main>
 <section><h2>NPCs</h2><table><tbody id="npcs"></tbody></table></section>
 <section><h2>Notices</h2><ul id="notices"></ul></section>
