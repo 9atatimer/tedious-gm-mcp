@@ -12,6 +12,8 @@ import type { DialogActor, FoundryPort } from './foundry.js';
 
 const PRIVATE_LINE_QUERY = `${MODULE_ID}.dialogPrivateLine`;
 const PRIVATE_LINE_TIMEOUT_MS = 10000;
+const CONFIRM_QUERY = `${MODULE_ID}.dialogConfirmPrivate`;
+const CONFIRM_TIMEOUT_MS = 5000;
 
 const HTML_ESCAPES: Readonly<Record<string, string>> = {
   '&': '&amp;',
@@ -119,6 +121,25 @@ export class DialogTable {
   /** Did this GM client send this private line? Any client may ask; it learns only yes or no. */
   async confirmPrivate(data: { line?: unknown; text?: unknown }): Promise<boolean> {
     return typeof data?.line === 'string' && this.sentPrivate.get(data.line) === data.text;
+  }
+
+  /**
+   * On a player's client: show a private line, but only after the GM it
+   * names, who must be a GM user, confirms sending that line id and text.
+   * Foundry never tells a query handler its sender (Issue#52, Issue#58).
+   */
+  async receivePrivateLine(data: PrivateLine): Promise<{ shown: true }> {
+    const gm = this.port.user(data?.from);
+    const confirmed = gm?.isGM
+      ? await gm.query(
+          CONFIRM_QUERY,
+          { line: data.line, text: data.text },
+          { timeout: CONFIRM_TIMEOUT_MS }
+        )
+      : false;
+    if (confirmed !== true) throw new Error('This private NPC line was not sent by the GM');
+    this.port.appendToChatLog(chatLogEntry(data.speaker, data.img, data.text, 'to you only'));
+    return { shown: true };
   }
 
   private voicedActor(npc: string): DialogActor | undefined {
