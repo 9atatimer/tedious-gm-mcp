@@ -295,3 +295,25 @@ describe('overrule', () => {
     expect(dialogNotices().at(-1)).toMatch(/overruled.*Tobin.*The thief was Wren\./);
   });
 });
+
+describe('GM notices', () => {
+  it('Given a notice worded by the backend, When it arrives, Then it is shown as given, and an urgent one stays until dismissed', async () => {
+    setMe(user('gm', true));
+    registerDialogQueries();
+    await queries[`${Q}.dialogNotifyGm`]!({
+      text: 'Eden asked Tobin about secret F12',
+      urgent: true,
+    });
+    await queries[`${Q}.dialogNotifyGm`]!({
+      text: 'Eden tried to persuade Tobin: F04 success',
+      urgent: false,
+    });
+    const n = (globalThis as any).ui.notifications;
+    expect(n.warn).toHaveBeenCalledWith('NPC dialog: Eden asked Tobin about secret F12', {
+      permanent: true,
+    });
+    expect(n.info).toHaveBeenCalledWith('NPC dialog: Eden tried to persuade Tobin: F04 success', {
+      permanent: false,
+    });
+  });
+});
