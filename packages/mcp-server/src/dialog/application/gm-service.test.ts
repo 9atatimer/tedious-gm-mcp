@@ -10,7 +10,7 @@ import {
   FixedPackage,
 } from '../testing/fakes.js';
 import { type DialogDeps, handlePlayerLine } from './dialog-service.js';
-import { gmAugmentedSource, handleGmLine, tickAmbient } from './gm-service.js';
+import { gmAugmentedSource, handleGmLine, noticeNames, tickAmbient } from './gm-service.js';
 
 const pkg = parseScenePackage({
   scene: 'The Test Inn',
@@ -211,5 +211,17 @@ describe('state that changes while the engine waits', () => {
       kind: 'gm-command',
       message: expect.stringMatching(/private.*relock/i),
     });
+  });
+});
+
+describe('noticeNames', () => {
+  it('Given the scene and the characters, When a notice is worded, Then NPCs and characters go by their names, and unknown keys by themselves', () => {
+    const names = noticeNames(pkg, new FixedCharacters([ann]));
+    expect([
+      names.npc('cook'),
+      names.character('ann'),
+      names.npc('ghost'),
+      names.character('zed'),
+    ]).toEqual(['Hesk', 'Ann', 'ghost', 'zed']);
   });
 });
