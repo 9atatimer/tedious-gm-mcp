@@ -72,7 +72,7 @@ jobs:
       ADHERENCE_OP_SA_TOKEN: ${{ secrets.ADHERENCE_OP_SA_TOKEN }}
 
   gate:
-    needs: [test]
+    needs: [test, adherence]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 2
