@@ -11,6 +11,8 @@ set -euo pipefail
 # --- Helpers -----------------------------------------------------------------
 
 SCRIPT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/adhere-pre-push.sh"
+# File scope: the EXIT trap reads it after main has returned.
+TMP=""
 
 fail() {
     echo "FAIL: $*" >&2
@@ -24,9 +26,18 @@ quiet_git() {
 make_engine() {
     local dir="$1"
     mkdir -p "${dir}/bin" "${dir}/adherence/node"
-    # The stand-in engine reports whether it was handed the hook's GIT_DIR.
-    # shellcheck disable=SC2016  # expanded by the stand-in engine, not here
-    printf '#!/usr/bin/env bash\necho "engine GIT_DIR=${GIT_DIR:-unset}" >&2\necho "verdict: held" >&2\n' > "${dir}/bin/adhere"
+    # The stand-in engine reports each repository-local git variable it was
+    # handed. The test pushes with `git -c`, so the hook gets
+    # GIT_CONFIG_PARAMETERS as well as GIT_DIR.
+    cat > "${dir}/bin/adhere" <<'ENGINE'
+#!/usr/bin/env bash
+leaked=0
+for v in $(git rev-parse --local-env-vars) GIT_CEILING_DIRECTORIES; do
+    [[ -n "${!v:-}" ]] && { echo "engine got ${v}" >&2; leaked=$((leaked + 1)); }
+done
+echo "engine git env: ${leaked}" >&2
+echo "verdict: held" >&2
+ENGINE
     chmod +x "${dir}/bin/adhere"
     printf '{"name":"node","version":"0.0.0","private":true}\n' > "${dir}/adherence/node/package.json"
     # From inside the folder: with --prefix, npm records the folder as a
@@ -61,13 +72,21 @@ make_repo() {
     quiet_git -C "${worktree}" commit -q -m change
 }
 
+new_commit() {
+    local repo="$1" name="$2"
+    echo "${name}" > "${repo}/${name}.txt"
+    quiet_git -C "${repo}" add "${name}.txt"
+    quiet_git -C "${repo}" commit -q -m "${name}"
+}
+
 # --- Main --------------------------------------------------------------------
 
 main() {
     local tmp engine pin repo head_before
-    tmp="$(mktemp -d)"
+    TMP="$(mktemp -d)"
+    tmp="${TMP}"
     # KEEP=1 leaves the directory behind to inspect a failure.
-    trap '[[ -n "${KEEP:-}" ]] || rm -rf "${tmp}"' EXIT
+    trap '[[ -n "${KEEP:-}" ]] || rm -rf "${TMP:-}"' EXIT
     engine="${tmp}/engine"
     repo="${tmp}/worktree"
     pin="$(make_engine "${engine}")"
@@ -87,14 +106,12 @@ main() {
     [[ "${pushed}" -eq 0 ]] || { cat "${tmp}/push.log" >&2; fail "the push through the hook failed"; }
     [[ -x "${tmp}/data/tedious-gm-mcp/adherence/${pin}/bin/adhere" ]] || fail "the engine was not installed in the data dir"
     grep -q "judging refs/heads/feature" "${tmp}/push.log" || fail "the hook did not judge the pushed branch"
-    grep -q "engine GIT_DIR=unset" "${tmp}/push.log" || fail "the engine ran with the hook's GIT_DIR"
+    grep -q "engine git env: 0" "${tmp}/push.log" || fail "the engine ran with the hook's git variables"
     echo "ok: the pre-push hook installs the engine without touching the pushing repo"
 
     # An engine that cannot be fetched stops the push before any judging.
     # A new commit, so git has something to push and runs the hook.
-    echo more > "${repo}/more.txt"
-    quiet_git -C "${repo}" add more.txt
-    quiet_git -C "${repo}" commit -q -m more
+    new_commit "${repo}" missing
     pushed=0
     XDG_DATA_HOME="${tmp}/data-missing" ADHERE_ENGINE_URL="file://${tmp}/no-such-engine" \
         quiet_git -C "${repo}" push -q origin feature 2>"${tmp}/push-missing.log" || pushed=$?
@@ -102,6 +119,20 @@ main() {
     grep -q "cannot fetch the adherence engine" "${tmp}/push-missing.log" || fail "the hook did not say the engine could not be fetched"
     grep -q "judging" "${tmp}/push-missing.log" && fail "the hook judged with no engine installed"
     echo "ok: an engine that cannot be fetched stops the push before judging"
+
+    # An incomplete engine directory, left by an older hook, is replaced,
+    # not trusted, and the new engine is not nested inside it.
+    local partial="${tmp}/data-partial/tedious-gm-mcp/adherence/${pin}"
+    mkdir -p "${partial}"
+    echo junk > "${partial}/junk"
+    new_commit "${repo}" partial
+    pushed=0
+    XDG_DATA_HOME="${tmp}/data-partial" ADHERE_ENGINE_URL="file://${engine}" \
+        quiet_git -C "${repo}" push -q origin feature 2>"${tmp}/push-partial.log" || pushed=$?
+    [[ "${pushed}" -eq 0 ]] || { cat "${tmp}/push-partial.log" >&2; fail "the push failed over an incomplete engine"; }
+    [[ -x "${partial}/bin/adhere" ]] || fail "the incomplete engine was not replaced"
+    [[ ! -e "${partial}/junk" ]] || fail "the incomplete engine's files were kept"
+    echo "ok: an incomplete engine directory is replaced"
 }
 
 main "$@"

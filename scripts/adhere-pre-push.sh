@@ -21,13 +21,18 @@ shopt -s inherit_errexit
 
 # --- Helpers -----------------------------------------------------------------
 
-# git, for the engine's own directory. Git hands a hook GIT_DIR (absolute
-# in a worktree) and its siblings; left set, `git -C <engine dir>` would act
-# on the pushing repository instead (Issue#76).
+# Git hands a hook GIT_DIR (absolute in a worktree) and its siblings; left
+# set, `git -C <engine dir>` acts on the pushing repository instead
+# (Issue#76). Run anything that is not about the pushing repository -- the
+# engine's git, npm, the engine itself -- without every variable git names
+# as repository-local, `git -c` settings included.
 without_git_env() {
-    env -u GIT_DIR -u GIT_WORK_TREE -u GIT_INDEX_FILE -u GIT_COMMON_DIR \
-        -u GIT_OBJECT_DIRECTORY -u GIT_ALTERNATE_OBJECT_DIRECTORIES -u GIT_PREFIX \
-        "$@"
+    local vars=() unset=() v
+    mapfile -t vars < <(git rev-parse --local-env-vars)
+    for v in "${vars[@]}" GIT_CEILING_DIRECTORIES; do
+        unset+=(-u "${v}")
+    done
+    env "${unset[@]}" "$@"
 }
 
 engine_git() {
@@ -73,14 +78,16 @@ install_engine() {
         || { rm -rf "${tmp}"; fail "cannot check out the adherence engine at ${sha}"; return 1; }
     # From inside the folder: `npm ci --prefix` fails the lockfile check when
     # the current directory has no package.json of its own.
-    (cd "${tmp}/adherence/node" && npm ci --ignore-scripts --silent) \
+    (cd "${tmp}/adherence/node" && without_git_env npm ci --ignore-scripts --silent) \
         || { rm -rf "${tmp}"; fail "cannot install the engine's node analyzers"; return 1; }
-    if [[ -e "${dir}" ]]; then
-        # Another push installed it first; keep theirs. (`mv` onto an
-        # existing directory would nest this one inside it.)
+    if [[ -x "${dir}/bin/adhere" ]]; then
+        # Another push installed it first; keep theirs.
         rm -rf "${tmp}"
         return 0
     fi
+    # Whatever is there is not a complete engine. Clear it first: `mv` onto an
+    # existing directory would nest this one inside it.
+    rm -rf "${dir}"
     mv "${tmp}" "${dir}" || { rm -rf "${tmp}"; fail "cannot move the engine into ${dir}"; return 1; }
 }
 
@@ -104,7 +111,7 @@ is_commit() {
 judge_push() {
     local root="$1" engine="$2"
     local local_ref local_sha base rc=0
-    git -C "${root}" fetch -q origin main || fail "cannot fetch origin/main to find each push's base"
+    git -C "${root}" fetch -q origin main || { fail "cannot fetch origin/main to find each push's base"; return 1; }
     # git's pre-push stdin: <local ref> <local sha> <remote ref> <remote sha>.
     while read -r local_ref local_sha _ _; do
         # A deleted ref pushes nothing; a tag of a tree or blob has no history.
