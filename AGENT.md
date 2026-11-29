@@ -154,6 +154,9 @@ Two consequences when working on this repo:
   `FOUNDRY_MCP_IDLE_SHUTDOWN_MS` when it needs to outlive your test.
 - Set `FOUNDRY_MCP_CONTROL_PORT` to something other than 31414 to exercise
   a second backend without killing the one currently bridged to a world.
+- The backend logs to `$TMPDIR/foundry-mcp-server/mcp-server.log`, not to
+  its stdout; stdout carries only the lock line. Read that file to see what
+  a run did.
 
 ## Ports
 
@@ -252,6 +255,24 @@ Measured on Foundry 13.348. Design module code against these:
 The rig's world `mainland` is the real campaign. Before a live test ends,
 delete exactly the chat messages and documents it created, and tell the
 human which.
+
+Restore every world state a test changes, not only what it created:
+
+- Players see the active scene, so a test with player clients means
+  activating the test scene. That pulls every player onto it. Record the
+  active scene first, and activate it again at the end.
+- Note whether the game was paused, and leave it as it was.
+- Monk's TokenBar is set to "combat turn" movement in `mainland`. It stops
+  players moving outside combat, with only a notification. A test of player
+  movement records `monks-tokenbar.movement`, sets it to `free`, and
+  restores the recorded value afterwards.
+
+Animated token moves can fail silently: `TokenDocument#update({x, y},
+{animate: true})` and `TokenDocument#move` return success while the token
+stays put, for the GM as well as players. The cause is open in #68. An
+instant move (`animate: false`) applied for the GM, though a long one by a
+player stopped part way. Read the token's position after every move a test
+depends on.
 
 ## Language
 
