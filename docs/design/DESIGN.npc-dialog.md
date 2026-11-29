@@ -89,6 +89,12 @@ voiced NPCs and their dossiers, the facts, the rumours, the telltales, the
 out-of-setting terms and the ambient lines. During play it changes only by
 GM addition.
 
+The GM assistant holds the scene package and makes every decision. The
+VTT is where the table plays: it shows what the GM assistant posts, and it
+reports what players say and roll. The scene package names nothing of any
+VTT. Nothing of the GM assistant's -- no part of the package, no dialog
+state, no mark of a decision -- is written into the VTT.
+
 ### Voiced NPCs
 
 Each voiced NPC's replies are written from its dossier. The dossier
@@ -225,6 +231,7 @@ GM.
 | A late reply is discarded | Given a deflection was posted because the response-time bound passed, When the AI's reply arrives afterwards, Then it is never posted |
 | Ambient lines need no AI | Given a running scene with ambient lines, When the ambient interval passes, Then at most one prepared line is posted, for an NPC not in a conversation, not silenced and not taken back |
 | The game system can be substituted | Given the same scene package, When it runs with a game system that reports Failure for every roll, Then no guarded fact is ever unlocked and every other row holds |
+| The VTT holds no dialog | Given a loaded scene package and a scene in play, When any document in the VTT is read, by the GM or a player, Then it holds no part of the package, no dialog state and no mark of a dialog decision |
 
 ## State Machine
 
@@ -264,7 +271,9 @@ A guarded fact's state, per player character:
 - **NPC**: a non-player character in the scene.
 - **Voiced NPC**: an NPC with a dossier, whose replies the AI writes.
 - **AI**: the text generator that writes voiced NPCs' replies.
-- **Scene package**: everything one scene needs, prepared before play; changed during play only by GM addition.
+- **Scene package**: everything one scene needs, prepared before play; changed during play only by GM addition; held by the GM assistant, never by the VTT.
+- **GM assistant**: the process on the GM's side that holds every scene package and makes every dialog decision; the VTT only shows and reports.
+- **VTT**: the virtual tabletop the table plays on; it holds its own game components -- scenes, tokens, actors, chat -- and nothing of the GM assistant's.
 - **Dossier**: who a voiced NPC is, in character terms, including its deflections; changed during the scene only by GM addition.
 - **Deflection**: a prepared in-character refusal or evasion in a dossier, never generated.
 - **Fact**: one statement about the scene with a tier and the NPCs who hold it.
@@ -320,6 +329,10 @@ A guarded fact's state, per player character:
   whispers included, to every connected client. Constraint: a reply that
   tells a guarded fact, an escalation, a GM notice and the AI's marks never
   reach a player who must not read them, by any path.
+- **Automation data in the VTT.** Every document the VTT holds reaches
+  every player's client. Constraint: no part of a scene package, no dialog
+  state and no mark of what the GM assistant decided is written into the
+  VTT; the VTT holds only its own game components.
 - **Where scene data goes.** Constraint: the scene package and the
   conversation stay on the GM's machine and with the AI the GM chose;
   nothing is sent to a third party the GM did not choose.
@@ -345,6 +358,7 @@ the AI chosen by the GM. Windows is unsupported until someone asks.
 | A reply appears in ordinary chat under the NPC's own name and portrait | the players' log looks like any other NPC line | concept `docs/concepts/npc-dialog/`, settled 2026-09-12 |
 | A told guarded fact is private to its character's player and the GM | an unlock earned by one character must not reach the others | design review, 2026-11-28 |
 | A check is judged once against each eligible fact, and cannot be repeated | the outcome is decidable, and re-rolling until success is not possible | design review, 2026-11-28 |
+| The scene package and every dialog rule, condition and state stay in the GM assistant, which names no VTT; the VTT holds only its own game components (amended) | a scene is a game component, and AI GM tooling has nothing to do with the VTT | owner, 2026-11-29, in session (Issue#73) |
 
 ## Open Questions
 
