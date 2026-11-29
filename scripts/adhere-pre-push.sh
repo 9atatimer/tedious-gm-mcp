@@ -16,8 +16,28 @@
 # Called by .husky/pre-push with git's pre-push stdin.
 
 set -euo pipefail
+# A failure inside "$(...)" must stop the hook too.
+shopt -s inherit_errexit
 
 # --- Helpers -----------------------------------------------------------------
+
+# Git hands a hook GIT_DIR (absolute in a worktree) and its siblings; left
+# set, `git -C <engine dir>` acts on the pushing repository instead
+# (Issue#76). Run anything that is not about the pushing repository -- the
+# engine's git, npm, the engine itself -- without every variable git names
+# as repository-local, `git -c` settings included.
+without_git_env() {
+    local vars=() unset=() v
+    mapfile -t vars < <(git rev-parse --local-env-vars)
+    for v in "${vars[@]}" GIT_CEILING_DIRECTORIES; do
+        unset+=(-u "${v}")
+    done
+    env "${unset[@]}" "$@"
+}
+
+engine_git() {
+    without_git_env git "$@"
+}
 
 fail() {
     echo "adhere-pre-push: $*" >&2
@@ -43,21 +63,32 @@ engine_dir() {
 
 # Fetch and install into a private directory, then rename it into place:
 # an interrupted install never leaves a directory that looks complete.
+#
+# It runs on the left of `||`, where bash ignores `set -e`, so every step
+# returns on failure explicitly.
 install_engine() {
     local sha="$1" dir="$2"
     local tmp="${dir}.tmp.$$"
     rm -rf "${tmp}"
-    mkdir -p "${tmp}"
-    git -C "${tmp}" init -q
-    git -C "${tmp}" fetch -q --depth 1 https://github.com/9atatimer/workflows.git "${sha}" \
-        || { rm -rf "${tmp}"; fail "cannot fetch the adherence engine at ${sha}"; }
-    git -C "${tmp}" checkout -q FETCH_HEAD
-    npm ci --ignore-scripts --silent --prefix "${tmp}/adherence/node" \
-        || { rm -rf "${tmp}"; fail "cannot install the engine's node analyzers"; }
-    if ! mv "${tmp}" "${dir}" 2>/dev/null; then
+    mkdir -p "${tmp}" || return 1
+    engine_git -C "${tmp}" init -q || { rm -rf "${tmp}"; fail "cannot create ${tmp}"; return 1; }
+    engine_git -C "${tmp}" fetch -q --depth 1 "${ADHERE_ENGINE_URL:-https://github.com/9atatimer/workflows.git}" "${sha}" \
+        || { rm -rf "${tmp}"; fail "cannot fetch the adherence engine at ${sha}"; return 1; }
+    engine_git -C "${tmp}" checkout -q FETCH_HEAD \
+        || { rm -rf "${tmp}"; fail "cannot check out the adherence engine at ${sha}"; return 1; }
+    # From inside the folder: `npm ci --prefix` fails the lockfile check when
+    # the current directory has no package.json of its own.
+    (cd "${tmp}/adherence/node" && without_git_env npm ci --ignore-scripts --silent) \
+        || { rm -rf "${tmp}"; fail "cannot install the engine's node analyzers"; return 1; }
+    if [[ -x "${dir}/bin/adhere" ]]; then
         # Another push installed it first; keep theirs.
         rm -rf "${tmp}"
+        return 0
     fi
+    # Whatever is there is not a complete engine. Clear it first: `mv` onto an
+    # existing directory would nest this one inside it.
+    rm -rf "${dir}"
+    mv "${tmp}" "${dir}" || { rm -rf "${tmp}"; fail "cannot move the engine into ${dir}"; return 1; }
 }
 
 ensure_engine() {
@@ -67,7 +98,7 @@ ensure_engine() {
     if [[ ! -x "${dir}/bin/adhere" ]]; then
         echo "adhere-pre-push: installing the adherence engine at ${sha}" >&2
         mkdir -p "$(dirname "${dir}")"
-        install_engine "${sha}" "${dir}"
+        install_engine "${sha}" "${dir}" || return 1
     fi
     printf '%s\n' "${dir}"
 }
@@ -80,7 +111,7 @@ is_commit() {
 judge_push() {
     local root="$1" engine="$2"
     local local_ref local_sha base rc=0
-    git -C "${root}" fetch -q origin main || fail "cannot fetch origin/main to find each push's base"
+    git -C "${root}" fetch -q origin main || { fail "cannot fetch origin/main to find each push's base"; return 1; }
     # git's pre-push stdin: <local ref> <local sha> <remote ref> <remote sha>.
     while read -r local_ref local_sha _ _; do
         # A deleted ref pushes nothing; a tag of a tree or blob has no history.
@@ -96,8 +127,9 @@ judge_push() {
             continue
         fi
         echo "adhere-pre-push: judging ${local_ref} (${local_sha:0:12}) against ${base:0:12}" >&2
-        # The engine must not read the ref lines still waiting on stdin.
-        if ! UV_FROZEN=1 "${engine}/bin/adhere" judge --root "${root}" --base "${base}" --head "${local_sha}" </dev/null; then
+        # The engine must not read the ref lines still waiting on stdin, and
+        # finds the repository from --root, not from the hook's GIT_DIR.
+        if ! UV_FROZEN=1 without_git_env "${engine}/bin/adhere" judge --root "${root}" --base "${base}" --head "${local_sha}" </dev/null; then
             rc=1
         fi
     done
