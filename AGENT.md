@@ -26,6 +26,17 @@ The **module is the client**. It dials out to the server. The server never
 dials Foundry. Anything that assumes the server can reach into a running
 world is wrong.
 
+The backend is the GM assistant, and the VTT is not part of it (owner,
+2026-11-29). A Foundry scene is a game component. AI GM tooling --
+scene packages, dialog, cut-scenes, their rules, conditions and state --
+lives in the GM assistant and is never written into the Foundry world: no
+journal, flag, setting or actor key. Its domain and application layers
+name no VTT. They speak to the table through ports in the domain's own
+terms. Foundry is reached only through `vtt/foundry` adapters, which hold
+the binding of domain nouns to Foundry ids and do the map geometry. The
+module relays raw Foundry events and runs raw Foundry commands, and knows
+no NPC, fact or rule.
+
 The transport layer (`foundry-connector.ts`, `webrtc-peer.ts`,
 `socket-bridge.ts`, `webrtc-connection.ts`) is about 1,766 lines. The
 Foundry domain code -- system adapters, tools, `data-access.ts` -- is
@@ -81,6 +92,13 @@ npm run pruefen            # must pass
 ```
 
 `build:release` order matters; `npm run build` alone does not bundle.
+
+The pre-push hook runs the adherence gate (`scripts/adhere-pre-push.sh`):
+each pushed commit is judged against its merge-base with `origin/main` by
+the engine pinned in `gate.yml`'s `tools_ref`, and a lowered or not-run
+verdict stops the push. Husky installs the hooks on `npm ci`, so run it in
+every new worktree before the first push. CI's `adherence` job is the
+required gate either way.
 
 The pre-commit hook runs `npx lint-staged`, which runs `prettier --write` on
 staged `*.ts`, `*.js`, `*.json` and `*.md` files. After a commit, re-read those

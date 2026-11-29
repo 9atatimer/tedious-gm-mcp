@@ -102,6 +102,15 @@ A scene package whose cut-scene names an NPC outside the package or a
 place the scene does not define is refused when it loads, as NPC dialog
 refuses a broken package.
 
+### The GM assistant holds every cut-scene
+
+Cut-scenes, their triggers and places are parts of the scene package, and
+the GM assistant holds them, as it holds the rest of the package. The
+package names places, NPCs and player characters, never anything of a
+VTT. Nothing of a cut-scene -- no trigger, no beat, no place, no mark of
+which cut-scenes played or of a freeze -- is written into the VTT. The VTT
+shows what the GM assistant stages and reports what happens at the table.
+
 ### Prepared words and AI words
 
 Prepared words are written into the cut-scene before play: narration,
@@ -147,8 +156,10 @@ is.
 
 ### Places
 
-A place is a named area of a scene, defined in the scene package. Moves and
-place triggers name places, never positions on the map.
+A place is a named area where the scene plays, defined in the scene package
+by name. Moves and place triggers name places, never positions on the map.
+The GM assistant knows where each place lies on the map the table plays
+on; the scene package does not.
 
 ### Triggers
 
@@ -285,6 +296,7 @@ path can be exercised in one session.
 | A broken cut-scene is refused | Given a scene package whose cut-scene names a place the scene does not define, When it loads, Then it is refused with the problem named |
 | A cut-scene plays without a GM | Given no human GM at the table, When a cut-scene with fixed, gist and GM lines is set off, Then it plays to its end with every GM line skipped |
 | Players are not sent the frame | Given a cut-scene with triggers, a premise and gists, When a player's client receives chat, documents and their flags, Then none of them contains a trigger word, the premise, a gist, must-say words or fallback words not yet posted |
+| The VTT holds no cut-scene | Given a loaded scene package with cut-scenes, When a cut-scene has run and any document in the VTT is read, Then it holds no part of a cut-scene and no mark of which played or of a freeze |
 
 ## State Machine
 
@@ -338,7 +350,7 @@ The freeze is on exactly while some cut-scene is running or waiting.
 - **Beat**: one step of a cut-scene: narration, a move of one cast NPC, and a line of that NPC, any of them, in that order.
 - **Narration**: words posted as the scene, not as an NPC.
 - **Move**: a cast NPC travelling to a place, to beside another NPC, or to beside the player character who set the cut-scene off.
-- **Place**: a named area of a scene, defined in its scene package.
+- **Place**: a named area where a scene plays, defined by name in its scene package; where it lies on the map is the GM assistant's, not the package's.
 - **Token**: the piece that stands for an NPC or a player character on the scene.
 - **Speech bubble**: a line shown over the speaker's token for a short time.
 - **Line**: what an NPC says in a beat: fixed, gist or GM.
@@ -367,7 +379,8 @@ The freeze is on exactly while some cut-scene is running or waiting.
 Every other noun -- GM, AI, player character, player line, NPC, voiced NPC,
 scene package, dossier, fact, secret fact, guarded fact, telltale, unlock,
 check, approach, difficulty, game system, outcome tier, reply check,
-ambient line, GM notice, speaking, silenced, taken back -- is defined in
+ambient line, GM notice, speaking, silenced, taken back, GM assistant,
+VTT -- is defined in
 `DESIGN.npc-dialog.md` and means the same here.
 
 ## Parameters
@@ -393,7 +406,8 @@ ambient line, GM notice, speaking, silenced, taken back -- is defined in
   before it posts.
 - **Spoilers in the frame.** Triggers, trigger words, premises, gists and
   fallback words name what the players have not found yet. Constraint:
-  none of them reaches a player before it is posted, by any path.
+  none of them reaches a player before it is posted, by any path, and none
+  of them is ever written into the VTT.
 - **Breaking the freeze.** A player's client can move a token without the
   game's interface. Constraint: no player's move stays during a freeze,
   by any path.
@@ -421,6 +435,7 @@ release.
 | A gist can name must-say words | the spike's small model dropped the clue its beat existed to deliver | spike, `docs/concepts/ai-gm/CONCEPT.md` Notes |
 | One cut-scene runs at a time, and the freeze holds while any runs or waits | lines of two moments would tangle, and players must not move between them | design review, 2026-11-29 |
 | The GM's stop drops every waiting cut-scene | a GM who stops a moment wants the table back, not the next moment | design review, 2026-11-29 |
+| Every cut-scene, trigger, place and cut-scene state stays in the GM assistant, which names no VTT; the VTT holds only its own game components (amended) | a scene is a game component; AI GM tooling is not part of the VTT | owner, 2026-11-29, in session |
 
 ## Open Questions
 
