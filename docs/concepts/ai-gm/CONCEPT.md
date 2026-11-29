@@ -87,3 +87,33 @@ built.
 - Whether the AI's seat is its own user in the VTT, as the NPC dialog
   concept settled, or rides on the GM's.
 - More than one table, or a table hosted off the GM's machine.
+
+**Spike, 2026-11-29: can the AI run a cut-scene in Foundry?** Yes, on the
+v13 rig in The Crooked Antler, with gemma4:e4b voicing the NPCs. One scene
+("Sable's bargain") was set off three ways: by a GM command, by a player
+asking about "the man in black", and by a player's token walking up to
+Sable's table. Each time, play paused for every client, Sable crossed the
+room to Wren, the two spoke, Grumm came out from behind the bar to warn
+them off, everyone went back to their places, and play resumed. Every line
+went to chat and appeared as a speech bubble over its speaker's token. A
+scene took 45 to 55 seconds, most of it waiting on the model.
+
+What the spike also found, for the design:
+
+- Foundry 13 silently refused some animated token moves, for NPCs and
+  players alike, with no error. The cause was not found. An instant move
+  always worked, so the spike fell back to one.
+- The campaign world's Monk's TokenBar movement setting ("combat turn")
+  stops players moving outside combat, so free movement depends on a table
+  setting that is not ours.
+- Pausing stops a player dragging a token, but not a token update the
+  player's client makes through the API.
+- A small model drops the specifics a beat must carry: the old northern
+  coin, the clue, never got said. A beat may need words that are fixed, not
+  only a gist.
+- Setting a scene off by keywords is crude. "Asking the right thing" wants
+  a judgement of what was asked, not a word match.
+- Which scenes have played lives only in memory, so a restart lets a scene
+  play again.
+
+The spike's code is on a local branch only, and is not merged.
