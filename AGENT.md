@@ -210,6 +210,12 @@ already running. The game URL is `https://forge-vtt.com/game/tds-mainland`.
   the game URL, then wait for the human to sign in and launch the world
   before running the foundry-mcp preflight.
 
+## Tech radar
+
+`docs/TECH_RADAR.md` is this repository's radar. Read it before adding a
+dependency, a service or a model; only Adopt and Trial may be introduced, and
+a new one is added there in the same change.
+
 ## Foundry 13: what a client can trust
 
 Measured on 13.348 while building NPC dialog. Each fact broke a design
