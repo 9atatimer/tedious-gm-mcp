@@ -39,11 +39,25 @@ built.
 | STORIES.campaign-memory.md    | what the AI knows about the campaign, and how that knowledge grows          |
 | STORIES.encounters.md         | combat and monsters                                                         |
 | STORIES.what-the-ai-may-do.md | the AI's own seat at the table, and the limits on it, across all the others |
+| STORIES.cut-scenes.md         | play stops, the NPCs play out a moment across the scene, and play resumes   |
 
 ## Notes
 
 **Settled by the owner, 2026-11-29:**
 
+- How far toward the GM's chair the AI goes depends on the table. The AI
+  can act in any of those roles: sometimes there is no human GM, sometimes
+  there is, and sometimes there is too little context for the AI to run
+  much, and it still helps as a kind of super-automation. Its capabilities
+  are an ever-expanding set, each enabled or disabled for a game -- one by
+  one, or by picking a major mode for the AI: full GM, assistant GM, or
+  GM's familiar.
+- The first thing wanted is a proof of concept that the AI can run a
+  cut-scene in Foundry. Free movement until a trigger -- the GM, someone
+  asking the right thing, or someone moving to the right place. Then play
+  freezes, the Actors play out an exchange and move across the Scene, and
+  play resumes, with the players all wanting to do their thing with the AI
+  GM.
 - This concept gathers the earlier attempts at the idea (AI-GM, Hivemind,
   roll20-dm) and the Tomb to Inferno campaign material. Their concepts and
   content are the bones; their designs, architectures and code are not
@@ -61,8 +75,8 @@ built.
 
 **Still open:**
 
-- How far toward the GM's chair the AI goes: running the table, or
-  supporting the humans who run it. Both are recorded as stories.
+- Which capabilities each major mode turns on, and what a capability is
+  for a GM switching it on or off.
 - Whether the AI may rule on a roll, given that checks are decided by the
   game system's rules.
 - Whether the GM sees an AI action before it happens, given that the GM is

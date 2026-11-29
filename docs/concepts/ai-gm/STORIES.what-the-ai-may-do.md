@@ -3,6 +3,9 @@
 The AI's own seat at the table, and the limits on it. These cut across every
 other set.
 
+- As the GM, I can pick the AI's major mode for a game -- full GM, assistant GM, or GM's familiar -- and get the capabilities that mode brings.
+- As the GM, I can switch one capability on or off without changing the mode.
+- As the AI, I can be useful with whatever I am given: run the table, assist a human GM, or only automate the busywork when there is too little context for more.
 - As the AI, I can take the GM's chair: narrate, talk, run a fight, rule on a roll, or watch and wait.
 - As the AI, I can support the humans at the table and leave play and its decisions to them.
 - As the AI, I can play only the parts the GM gives me.
