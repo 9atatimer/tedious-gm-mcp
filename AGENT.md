@@ -4,15 +4,16 @@ What an agent must know before it can work safely in this repo. Global
 agent instructions load alongside this file; where they overlap, this file
 wins on specificity.
 
-This is one of the owner's standard projects. The fleet SDLC -- the sdlc
-skill and the phase skills it names -- is the authority on practice and
-standards here. Where a document or convention inherited from the fork
-disagrees with it (`HOWTO.md`, `ADDING_NEW_SYSTEMS.md`, the German docs,
-the style of inherited code), the SDLC wins. Inherited code is brought up
-to the SDLC when a change needs to touch it, not before.
+The fleet SDLC -- the sdlc skill and the phase skills it names -- is the
+authority on practice and standards here. Where a document or convention
+inherited from the fork disagrees (for example `HOWTO.md` or
+`ADDING_NEW_SYSTEMS.md`), the SDLC wins. It governs practice, not a file's
+language: the Language section below still applies. Inherited code is
+brought up to the SDLC when a change needs to touch it.
 
 `AGENT.md` is the one instruction file; `AGENTS.md`, `CLAUDE.md` and
-`GEMINI.md` are symlinks to it. Edit `AGENT.md` only.
+`GEMINI.md` are symlinks to it. Edit `AGENT.md`; never replace a link with a
+file.
 
 ## What this repo is
 
@@ -222,36 +223,30 @@ already running. The game URL is `https://forge-vtt.com/game/tds-mainland`.
 
 ## Tech radar
 
-`docs/TECH_RADAR.md` is this repository's radar. Read it before adding a
-dependency, a service or a model; only Adopt and Trial may be introduced, and
-a new one is added there in the same change.
+Before adding a dependency, service or model, read `docs/TECH_RADAR.md`.
+Only its Adopt and Trial rings may be introduced; add the new row there in
+the same change.
 
-## Foundry 13: what a client can trust
+## Foundry: what a client can trust
 
-Measured on 13.348 while building NPC dialog. Each fact broke a design
-assumption once.
+Measured on Foundry 13.348. Design module code against these:
 
-- Every document and every whisper reaches every client. Permissions only
-  hide things in the UI: a journal owned by one player and a whisper to one
-  player both sit in every other player's `game` data. The only path to one
-  client is a user query to that user.
+- Every document and every whisper reaches every client; permissions only
+  hide them in the UI. To reach one client only, send a user query to that
+  user.
 - A query handler is called as `handler(queryData, {timeout})` and is never
-  told who sent it (`client/documents/collections/users.mjs`). Any handler
-  in `CONFIG.queries` that does not refuse a second argument is callable by
-  every player with the GM's rights (Issue#52).
-- The `userActivity` broadcast (targets, viewed scene) carries a user id the
-  sending client supplies, and the server relays it unchecked
-  (`dist/components/activity.mjs`). Never trust it for who targets what; a
-  chat message's author is enforced by the server, so data a player stamps
-  on their own message is trustworthy about that player only.
-- A client resolves another user's targets only on the scene it is viewing;
-  on any other scene `user.targets` is empty.
+  told its sender. A handler in `CONFIG.queries` must refuse any call it
+  cannot authorize from `queryData` alone.
+- `userActivity` (targets, viewed scene) carries a user id the client
+  supplies, unchecked. Take who targets what from data a player stamps on
+  their own chat message; the server enforces a message's author.
+- A client resolves another user's targets only on the scene it views.
 
 ## Live tests write into the campaign
 
-The rig's world (`mainland`) is the real campaign. A test that posts chat,
-rolls or creates documents leaves them in the campaign's history: list what
-the test created, delete exactly that, and say so.
+The rig's world `mainland` is the real campaign. Before a live test ends,
+delete exactly the chat messages and documents it created, and tell the
+human which.
 
 ## Language
 
