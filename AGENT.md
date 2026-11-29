@@ -4,6 +4,16 @@ What an agent must know before it can work safely in this repo. Global
 agent instructions load alongside this file; where they overlap, this file
 wins on specificity.
 
+This is one of the owner's standard projects. The fleet SDLC -- the sdlc
+skill and the phase skills it names -- is the authority on practice and
+standards here. Where a document or convention inherited from the fork
+disagrees with it (`HOWTO.md`, `ADDING_NEW_SYSTEMS.md`, the German docs,
+the style of inherited code), the SDLC wins. Inherited code is brought up
+to the SDLC when a change needs to touch it, not before.
+
+`AGENT.md` is the one instruction file; `AGENTS.md`, `CLAUDE.md` and
+`GEMINI.md` are symlinks to it. Edit `AGENT.md` only.
+
 ## What this repo is
 
 Two halves of one product, and they are not both servers:
