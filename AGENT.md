@@ -264,13 +264,15 @@ Restore every world state a test changes, not only what it created:
 - Note whether the game was paused, and leave it as it was.
 - Monk's TokenBar is set to "combat turn" movement in `mainland`. It stops
   players moving outside combat, with only a notification. A test of player
-  movement sets `monks-tokenbar.movement` to `free`, and back to `combat`
-  afterwards.
+  movement records `monks-tokenbar.movement`, sets it to `free`, and
+  restores the recorded value afterwards.
 
-Token moves can fail silently. `TokenDocument#update({x, y})` and
-`TokenDocument#move` can return success while the token stays put. For
-the cause, see Issue#68 and the Monk's TokenBar setting above. Read the
-token's position after every move a test depends on.
+Animated token moves can fail silently: `TokenDocument#update({x, y},
+{animate: true})` and `TokenDocument#move` return success while the token
+stays put, for the GM as well as players. The cause is open in #68. An
+instant move (`animate: false`) applied for the GM, though a long one by a
+player stopped part way. Read the token's position after every move a test
+depends on.
 
 ## Language
 
