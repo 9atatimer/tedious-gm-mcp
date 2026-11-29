@@ -98,6 +98,6 @@ cites a claim or a source.
 | ------------------------------------------------------------- | ---------- | ------------------------------------------------------------------------------------------------------- |
 | The AI logs in to Foundry as a user of its own, with no module | apropos   | Matches NPC dialog's settled "the AI gets its own user account"; bears on the bridge's trust (Issue#53). |
 | Every change the AI makes leaves a record at the table        | apropos    | Not built.                                                                                              |
-| Writes are off until switched on                              | built      | This repository's permission settings already gate writes.                                              |
+| Writes are off until switched on                              | apropos    | This repository gates writes by setting, but `allowWriteOperations` defaults to on (`settings.ts:429-435`). |
 | Permissions come from the AI's role in the VTT, not its own list | apropos | This repository keeps its own permission settings; which is the source of truth is open.                |
 | Verb-named tools per resource; a change never silently dropped | built     | In part: the tool surface is per resource; some updates still drop parts silently (Issue#39).            |
