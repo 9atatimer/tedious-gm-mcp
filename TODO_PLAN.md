@@ -1,7 +1,7 @@
 # tedious-gm-mcp -- TODO Plan
 
 > **Status:** Active
-> **Updated:** 2026-09-13
+> **Updated:** 2026-11-29
 > **Design:** none yet -- no design record exists for the transport layer,
 > which is where all current work sits.
 
@@ -86,14 +86,14 @@ it is in `.claude/skills/foundry-battlemap/`.
 
 ## Now
 
-NPC dialog for the tavern demo is on `main` (PR#56): the backend holds every rule, the Foundry module translates, and the GM runs the scene from a loopback web console. What is left, in order:
+The project's idea is the AI GM concept (`docs/concepts/ai-gm/`). NPC dialog is on `main` (PR#56). Cut-scenes are designed (`docs/design/DESIGN.cut-scenes.md`, tracked by Issue#69), and a spike proved one runs in Foundry. The owner put cut-scenes first. NPC dialog gets no further work until it has proven itself at a table. In order:
 
-- **task-045** -- rehearse the tavern end to end with real players; it is what proves the MVP.
-- **task-048** -- mark AI lines for the GM and let the GM overrule a chosen one (Issue#61); the GM is flying blind without it.
-- **task-047** -- whispering to an NPC (Issue#60); needs the owner's choice of mechanism first.
+- **task-051** -- the cut-scene architecture record. It is phase 3 for the design the owner funded first. Planning, the test-first build and a live run of all six Crooked Antler cut-scenes follow it. The local `spike/cut-scene` branch is deleted once the build replaces it.
+- **task-045** -- rehearse the tavern end to end with real players. It is what proves NPC dialog.
 - **task-049** -- adopt the adherence gate in CI, so new code stays held to the bar.
-- **task-050** -- strike Windows from the user docs and the installer tree; the README and INSTALLATION still offer a build that never shipped.
-- Then the bridge's own debts: the first-socket trust (Issue#53) and the remaining dialog test gaps (Issue#54).
+- **task-050** -- strike Windows from the user docs and the installer tree.
+- NPC dialog's own follow-ups wait until it proves itself (owner, 2026-11-29): task-048 (Issue#61), task-047 (Issue#60) and the test gaps (Issue#54).
+- Then the bridge's own debts: the first-socket trust (Issue#53).
 
 ## Blockers
 
@@ -186,6 +186,8 @@ correct version: when a decision is one-way -- and a world migration is -- the
 cost of testing it is almost always less than the cost of being wrong.
 
 Triage 2026-09-13 (lesson 3): kept as wip, no new evidence.
+
+Triage 2026-11-29: kept as wip. More evidence for the narrow version: a one-hour spike on the v13 rig showed that a cut-scene runs in Foundry. The same run found silently refused token moves (Issue#68) and a world module that blocks player movement. Reading code could not have found either.
 
 ### A live table is not a dev rig
 
