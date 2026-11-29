@@ -24,210 +24,6 @@ permissions:
   contents: write
 
 jobs:
-  build-nsis:
-    runs-on: windows-latest
-    
-    steps:
-    - name: Checkout code
-      uses: actions/checkout@v6
-      
-    - name: Setup Node.js
-      uses: actions/setup-node@v6
-      with:
-        node-version: '20.12.2'
-        
-    - name: Set Package Version
-      id: version
-      run: |
-        try {
-          if ("${{ github.event.inputs.version }}" -ne "") {
-            $version = "${{ github.event.inputs.version }}"
-            Write-Host "✓ Using manual input version: $version"
-            
-            # Validate version format
-            if ($version -notmatch '^v?\d+\.\d+\.\d+') {
-              throw "Invalid version format: '$version'. Expected format: v0.0.0 or 0.0.0"
-            }
-          } elseif ("${{ github.ref_type }}" -eq "tag") {
-            $version = "${{ github.ref_name }}"
-            Write-Host "✓ Using tag version: $version"
-            
-            # Validate tag version format
-            if ($version -notmatch '^v?\d+\.\d+\.\d+') {
-              throw "Invalid tag version format: '$version'. Expected format: v0.0.0"
-            }
-          } else {
-            Write-Host "📋 Reading version from package.json..."
-            
-            # Check if package.json exists
-            if (-not (Test-Path "package.json")) {
-              throw "package.json not found in repository root"
-            }
-            
-            # Read and parse package.json
-            $packageJson = Get-Content package.json -Raw | ConvertFrom-Json
-            
-            # Validate version field exists
-            if (-not $packageJson.version) {
-              throw "No 'version' field found in package.json"
-            }
-            
-            $packageVersion = $packageJson.version
-            Write-Host "📦 Found package.json version: $packageVersion"
-            
-            # Validate version format
-            if ($packageVersion -notmatch '^\d+\.\d+\.\d+') {
-              throw "Invalid package.json version format: '$packageVersion'. Expected format: 0.0.0"
-            }
-            
-            $version = "v$packageVersion"
-            Write-Host "✓ Using package.json version: $version"
-          }
-          
-          # Final validation - ensure no invalid characters for filename
-          if ($version -match '[<>:"/\\|?*]') {
-            throw "Version contains invalid filename characters: '$version'"
-          }
-          
-          Write-Host "🎯 Final PACKAGE_VERSION: $version"
-          echo "PACKAGE_VERSION=$version" >> $env:GITHUB_ENV
-          echo "version=$version" >> $env:GITHUB_OUTPUT
-          
-        } catch {
-          Write-Error "❌ Failed to determine package version: $($_.Exception.Message)"
-          Write-Error "📋 Context: github.event.inputs.version='${{ github.event.inputs.version }}', github.ref_type='${{ github.ref_type }}', github.ref_name='${{ github.ref_name }}'"
-          exit 1
-        }
-        
-    - name: Install workspace dependencies (CI)
-      run: npm ci --workspaces --include-workspace-root
-      
-    - name: Build shared types
-      run: npm run build --workspace=shared
-        
-    - name: Build MCP Server (Bundled)
-      run: npm run build:bundle --workspace=packages/mcp-server
-        
-    - name: Setup NSIS
-      run: choco install nsis -y
-
-    - name: Build NSIS Installer
-      run: |
-        $env:PATH = "C:\Program Files (x86)\NSIS;$env:PATH"
-        cd installer
-        node build-nsis.js --version $env:PACKAGE_VERSION
-        
-    - name: Create Foundry Module ZIP
-      run: |
-        Write-Host "📦 Creating Foundry module ZIP for registry..."
-        cd packages/foundry-module
-        
-        # Create ZIP excluding hidden files and node_modules
-        $compress = @{
-          Path = Get-ChildItem -Path "." -Exclude ".*", "node_modules"
-          DestinationPath = "..\..\tedious-gm-mcp.zip"
-          CompressionLevel = "Optimal"
-        }
-        Compress-Archive @compress -Force
-        
-        # Verify ZIP was created
-        if (Test-Path "..\..\tedious-gm-mcp.zip") {
-          $size = (Get-Item "..\..\tedious-gm-mcp.zip").Length / 1KB
-          Write-Host "✓ Foundry module ZIP created ($([math]::Round($size, 1)) KB)"
-        } else {
-          Write-Host "❌ Foundry module ZIP creation failed"
-          exit 1
-        }
-        
-    - name: Create Standalone MCP Server ZIP
-      run: |
-        Write-Host "📦 Creating standalone MCP server ZIP for manual installation..."
-        
-        # Create a temporary directory for the standalone package
-        $standalonePath = "standalone-mcp-server"
-        New-Item -ItemType Directory -Force -Path $standalonePath
-        
-        # Copy MCP server bundle
-        Copy-Item "packages\mcp-server\dist\index.bundle.cjs" "$standalonePath\index.js"
-        
-        # Create package.json for standalone
-        $standalonePackage = @{
-          name = "foundry-mcp-server"
-          version = "${{ env.PACKAGE_VERSION }}".TrimStart('v')
-          description = "Foundry VTT MCP Server - Standalone Installation"
-          main = "index.js"
-          scripts = @{
-            start = "node index.js"
-          }
-          engines = @{
-            node = ">=18.0.0"
-          }
-        } | ConvertTo-Json -Depth 3
-        
-        $standalonePackage | Out-File -FilePath "$standalonePath\package.json" -Encoding UTF8
-        
-        # Create README for standalone
-        $readmeLines = @(
-          "# Foundry MCP Server - Manual Installation",
-          "",
-          "This package contains the standalone MCP server for manual installation on any platform.",
-          "",
-          "## Requirements",
-          "- Node.js 18.0.0 or later",
-          "- Foundry VTT with MCP Bridge module installed",
-          "",
-          "## Installation",
-          "1. Extract this ZIP to your desired location",
-          "2. Run: npm start or node index.js",
-          "3. Configure Claude Desktop to connect to this server",
-          "4. Install the MCP Bridge module in Foundry VTT",
-          "",
-          "For full documentation visit: ${{ github.server_url }}/${{ github.repository }}",
-          "",
-          "Version: ${{ env.PACKAGE_VERSION }}"
-        )
-        $readmeLines | Out-File -FilePath "$standalonePath\README.md" -Encoding UTF8
-        
-        # Create the ZIP
-        $compress = @{
-          Path = $standalonePath
-          DestinationPath = "tedious-gm-mcp-server-${{ env.PACKAGE_VERSION }}.zip"
-          CompressionLevel = "Optimal"
-        }
-        Compress-Archive @compress -Force
-        
-        # Verify and clean up
-        if (Test-Path "tedious-gm-mcp-server-${{ env.PACKAGE_VERSION }}.zip") {
-          $size = (Get-Item "tedious-gm-mcp-server-${{ env.PACKAGE_VERSION }}.zip").Length / 1KB
-          Write-Host "✓ Standalone MCP server ZIP created ($([math]::Round($size, 1)) KB)"
-        } else {
-          Write-Host "❌ Standalone MCP server ZIP creation failed"
-          exit 1
-        }
-        
-        # Clean up temporary directory
-        Remove-Item -Recurse -Force $standalonePath
-
-    - name: Verify installer package
-      run: |
-        cd installer/build
-        dir
-        if (Test-Path "FoundryMCPServer-Setup-$env:PACKAGE_VERSION.exe") {
-          Write-Host "✓ NSIS installer found"
-          $size = (Get-Item "FoundryMCPServer-Setup-$env:PACKAGE_VERSION.exe").Length / 1MB
-          Write-Host "📊 Installer size: $([math]::Round($size, 1)) MB"
-        } else {
-          Write-Host "❌ NSIS installer not found"
-          exit 1
-        }
-        
-    - name: Upload installer as artifact
-      uses: actions/upload-artifact@v6
-      with:
-        name: tedious-gm-mcp-server-installer-${{ env.PACKAGE_VERSION }}
-        path: installer/build/FoundryMCPServer-Setup-${{ env.PACKAGE_VERSION }}.exe
-        retention-days: 30
-
   build-mac-pkg:
     runs-on: macos-latest
 
@@ -343,7 +139,7 @@ jobs:
         retention-days: 30
 
   create-release:
-    needs: [build-nsis, build-mac-pkg]
+    needs: [build-mac-pkg]
     runs-on: ubuntu-latest
     if: startsWith(github.ref, 'refs/tags/v')
 
@@ -376,12 +172,6 @@ jobs:
 
     - name: Build Foundry Module
       run: npm run build --workspace=packages/foundry-module
-
-    - name: Download Windows installer artifact
-      uses: actions/download-artifact@v6
-      with:
-        name: tedious-gm-mcp-server-installer-${{ env.PACKAGE_VERSION }}
-        path: installer/build/
 
     - name: Download Mac DMG artifact
       uses: actions/download-artifact@v6
@@ -456,11 +246,6 @@ jobs:
 
           ### Installation Options
 
-          **Windows Users:**
-          - Download `FoundryMCPServer-Setup-${{ github.ref_name }}.exe`
-          - Run installer (no admin rights required)
-          - Automatic Claude Desktop configuration
-
           **Mac Users:**
           - Download `FoundryMCPServer-${{ github.ref_name }}.dmg`
           - Open DMG and double-click the PKG installer
@@ -497,7 +282,6 @@ jobs:
 
           For full documentation, visit: ${{ github.server_url }}/${{ github.repository }}
         files: |
-          installer/build/FoundryMCPServer-Setup-${{ env.PACKAGE_VERSION }}.exe
           installer/build/FoundryMCPServer-${{ env.PACKAGE_VERSION }}.dmg
           tedious-gm-mcp.zip
           tedious-gm-mcp-server-${{ env.PACKAGE_VERSION }}.zip

@@ -41,7 +41,10 @@ if (!kennung) {
 }
 
 // Modulseite: CONFIG.queries[`${modulePrefix}.name`] = handler
-const queriesTs = readFileSync(join(wurzel, 'packages/foundry-module/src/queries.ts'), 'utf8');
+// queries.ts and the NPC dialog's composition root both register handlers
+const queriesTs = ['queries.ts', 'dialog/compose.ts']
+  .map((f) => readFileSync(join(wurzel, 'packages/foundry-module/src', f), 'utf8'))
+  .join('\n');
 const registriert = new Set(
   [
     ...queriesTs.matchAll(

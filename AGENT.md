@@ -4,6 +4,17 @@ What an agent must know before it can work safely in this repo. Global
 agent instructions load alongside this file; where they overlap, this file
 wins on specificity.
 
+The fleet SDLC -- the sdlc skill and the phase skills it names -- is the
+authority on practice and standards here. Where a document or convention
+inherited from the fork disagrees (for example `HOWTO.md` or
+`ADDING_NEW_SYSTEMS.md`), the SDLC wins. It governs practice, not a file's
+language: the Language section below still applies. Inherited code is
+brought up to the SDLC when a change needs to touch it.
+
+`AGENT.md` is the one instruction file; `AGENTS.md`, `CLAUDE.md` and
+`GEMINI.md` are symlinks to it. Edit `AGENT.md`; never replace a link with a
+file.
+
 ## What this repo is
 
 Two halves of one product, and they are not both servers:
@@ -185,7 +196,7 @@ a page served over HTTPS.
 
 **The two halves ship on different clocks.** A server fix is live as soon
 as the local backend is rebuilt and restarted. A module fix is not live on
-Forge until a release is cut *and* installed there -- the live game keeps
+Forge until a release is cut _and_ installed there -- the live game keeps
 running the old module code. On 2026-09-12 the fix for #3 (generated maps
 auto-activating) was committed and tested while the Forge game still ran
 14.2609.5, so the next generated map still yanked every player onto it.
@@ -209,6 +220,33 @@ already running. The game URL is `https://forge-vtt.com/game/tds-mainland`.
 - "Restart the browser so I can sign in" means: open the debug Chrome at
   the game URL, then wait for the human to sign in and launch the world
   before running the foundry-mcp preflight.
+
+## Tech radar
+
+Before adding a dependency, service or model, read `docs/TECH_RADAR.md`.
+Only its Adopt and Trial rings may be introduced; add the new row there in
+the same change.
+
+## Foundry: what a client can trust
+
+Measured on Foundry 13.348. Design module code against these:
+
+- Every document and every whisper reaches every client; permissions only
+  hide them in the UI. To reach one client only, send a user query to that
+  user.
+- A query handler is called as `handler(queryData, {timeout})` and is never
+  told its sender. A handler in `CONFIG.queries` must refuse any call it
+  cannot authorize from `queryData` alone.
+- `userActivity` (targets, viewed scene) carries a user id the client
+  supplies, unchecked. Take who targets what from data a player stamps on
+  their own chat message; the server enforces a message's author.
+- A client resolves another user's targets only on the scene it views.
+
+## Live tests write into the campaign
+
+The rig's world `mainland` is the real campaign. Before a live test ends,
+delete exactly the chat messages and documents it created, and tell the
+human which.
 
 ## Language
 

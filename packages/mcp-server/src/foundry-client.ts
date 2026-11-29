@@ -54,6 +54,11 @@ export class FoundryClient {
     return this.connector.getConnectionType();
   }
 
+  /** Route messages of `type` the Foundry module sends unprompted. */
+  onMessage(type: string, handler: (data: unknown) => Promise<void> | void): void {
+    this.connector.onMessage(type, handler);
+  }
+
   async query(method: string, data?: any): Promise<any> {
     if (!this.connector.isConnected()) {
       throw new Error(

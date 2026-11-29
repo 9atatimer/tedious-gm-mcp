@@ -1,0 +1,65 @@
+{
+  "_source": "dnd5e 5.1.10 on Foundry 13.348: message.flags.dnd5e and message.rolls[0].total, one skill roll each, then a Charisma ability check",
+  "cards": [
+    {
+      "dnd5e": {
+        "messageType": "roll",
+        "roll": {
+          "skillId": "per",
+          "type": "skill"
+        }
+      },
+      "total": 18
+    },
+    {
+      "dnd5e": {
+        "messageType": "roll",
+        "roll": {
+          "skillId": "dec",
+          "type": "skill"
+        }
+      },
+      "total": 21
+    },
+    {
+      "dnd5e": {
+        "messageType": "roll",
+        "roll": {
+          "skillId": "itm",
+          "type": "skill"
+        }
+      },
+      "total": 24
+    },
+    {
+      "dnd5e": {
+        "messageType": "roll",
+        "roll": {
+          "skillId": "ins",
+          "type": "skill"
+        }
+      },
+      "total": 20
+    },
+    {
+      "dnd5e": {
+        "messageType": "roll",
+        "roll": {
+          "skillId": "prf",
+          "type": "skill"
+        }
+      },
+      "total": 19
+    },
+    {
+      "dnd5e": {
+        "messageType": "roll",
+        "roll": {
+          "ability": "cha",
+          "type": "ability"
+        }
+      },
+      "total": 25
+    }
+  ]
+}
