@@ -1,0 +1,16 @@
+# Stories -- the GM
+
+How the GM stays in charge of a game the AI takes part in.
+
+- As the GM, I can hand the AI the routine chat work and keep my attention on the table.
+- As the GM, I can stay in control of everything the AI says and does.
+- As the GM, I can watch what the AI is doing, and why, from a surface of my own beside the VTT.
+- As the GM, I can take full control away from the AI at any moment and hand it back when I am ready.
+- As the GM, I can nudge the AI or override one decision without taking over.
+- As the GM, I can read a private note from the AI on what an NPC just let slip and what the player revealed.
+- As the GM, I can see what the AI is about to do before it does it.
+- As the GM, I can ask the AI for several short options for a line or a vignette and pick the one that fits the table.
+- As the GM, I can have the AI tell me what it is unsure of, or where my sources contradict each other, instead of choosing for me.
+- As the GM, I can read a recap of the session afterwards: the scenes, the fights and what changed.
+- As the GM, I can configure the AI for my game without editing files.
+- As the GM, I can run a game the AI helps with whatever the VTT or the game system.
