@@ -1,0 +1,72 @@
+# gate.yml -- the one always-present check tedium waits for.
+#
+# tedium builds its staging commit on tedium/merge (tedium/try for a
+# dryrun) and waits for the checks tedium.toml names in `status`; the
+# Landing ruleset (tds-internal ops/terraform/github) requires the same
+# `gate` on every PR head. A check that does not run never reports, and a
+# required check that is absent hangs the batch until timeout_sec. So:
+#
+#   - this workflow triggers on every PR and on every push to main,
+#     tedium/merge and tedium/try, with NO paths: filter -- never add one;
+#   - `gate` needs every suite, runs `if: always()`, and is red on any
+#     failure, cancellation or skip. Add every new suite to its `needs`.
+#
+# The repo is public, so every job runs on GitHub-hosted runners.
+
+name: gate
+
+on:
+  push:
+    branches: [main, tedium/merge, tedium/try]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gate-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      matrix:
+        node: ['20', '24']
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+
+      - name: Install
+        run: npm ci --ignore-scripts
+
+      - name: Build
+        run: npm run build:release
+
+      - name: Contract check
+        run: npm run pruefen
+
+      - name: Tests
+        run: npm test
+
+  gate:
+    needs: [test]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Verdict
+        env:
+          RESULTS: ${{ toJSON(needs.*.result) }}
+        run: |
+          echo "suite results: ${RESULTS}"
+          if [ "$(echo "${RESULTS}" | tr -d '[]" \n' | tr ',' '\n' | grep -cv '^success$')" -ne 0 ]; then
+            echo "gate: a suite did not succeed"
+            exit 1
+          fi

@@ -281,6 +281,21 @@ it is unset).
 Load the shared `iac` skill if a task ever needs a cloud resource, or adds
 or changes a GitHub secret; a resource then goes in tds-internal, not here.
 
+## Landing via tedium
+
+PRs to `main` land through the tedium merge bot (`tedium.toml`); the
+Landing ruleset that requires `gate` is tds-internal
+`ops/terraform/github`.
+
+- `gate` (`.github/workflows/gate.yml`) is the one required check, on
+  the PR head and on the staging commit tedium builds on `tedium/merge`.
+  A new suite goes into its `needs`, never behind a `paths:` filter.
+- Comment `/land` on a green, reviewed PR; the `hold` label keeps a PR
+  out of the queue. `tedium/merge` and `tedium/try` are the bot's
+  branches, never worked on.
+- A tedium landing does not close the issues a PR names; close them by
+  hand.
+
 ## .claude/settings.local.json is local only
 
 It is gitignored. Before the legacy merge it was committed with the

@@ -1,0 +1,19 @@
+# tedium.toml -- landing rules for the tedium merge bot (template-tools
+# packages/naatm-tedium). Enrollment itself is tds-internal
+# ops/terraform/github: the Landing ruleset and `tedium_enabled_repos`.
+
+# The check that must report green on the staging commit tedium builds on
+# tedium/merge (and tedium/try for a dryrun): the `gate` job in
+# .github/workflows/gate.yml.
+status = ["gate"]
+
+# A PR carrying this label is never batched.
+block_labels = ["hold"]
+
+# Batches stay small: a red batch bisects.
+max_batch_size = 3
+
+# The suite takes minutes, not seconds.
+timeout_sec = 3600
+
+delete_merged_branches = true

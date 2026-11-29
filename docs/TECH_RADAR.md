@@ -32,7 +32,7 @@ composition root, never imported by domain code.
 | LLM access       | OpenAI-compatible endpoints                     | One adapter (`openai-compat-model.ts`); endpoint, model id and key are edge parameters. |
 | HTTP server      | node:http (built in)                            | The loopback GM console; no web framework.                                              |
 | Secrets          | 1Password, injected with `op run` / `op read`   | Never a file, never committed.                                                          |
-| CI               | GitHub Actions                                  | `test.yml` is the gate.                                                                 |
+| CI               | GitHub Actions                                  | `gate.yml` is the one required check; tedium lands behind it.                          |
 | Hygiene          | knip, madge                                     | Dead code and import cycles.                                                            |
 
 ## Trial
