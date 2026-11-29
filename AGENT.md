@@ -82,9 +82,10 @@ npm run pruefen            # must pass
 
 `build:release` order matters; `npm run build` alone does not bundle.
 
-The pre-commit hook runs Prettier on staged files and rewrites them. Re-read
-a file before editing it again after a commit; text copied from before the
-commit no longer matches.
+The pre-commit hook runs `npx lint-staged`, which runs `prettier --write` on
+staged `*.ts`, `*.js`, `*.json` and `*.md` files. After a commit, re-read those
+files before editing them again; text copied from before the commit may no
+longer match.
 
 ## Running the local dev rig
 
