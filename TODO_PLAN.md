@@ -86,12 +86,13 @@ it is in `.claude/skills/foundry-battlemap/`.
 
 ## Now
 
-NPC dialog for the tavern demo is built on `feat/npc-dialog` and rides PR#56 to `main`: the backend holds every rule, the Foundry module translates, and the GM runs the scene from a loopback web console. What is left, in order:
+NPC dialog for the tavern demo is on `main` (PR#56): the backend holds every rule, the Foundry module translates, and the GM runs the scene from a loopback web console. What is left, in order:
 
 - **task-045** -- rehearse the tavern end to end with real players; it is what proves the MVP.
 - **task-048** -- mark AI lines for the GM and let the GM overrule a chosen one (Issue#61); the GM is flying blind without it.
 - **task-047** -- whispering to an NPC (Issue#60); needs the owner's choice of mechanism first.
 - **task-049** -- adopt the adherence gate in CI, so new code stays held to the bar.
+- **task-050** -- strike Windows from the user docs and the installer tree; the README and INSTALLATION still offer a build that never shipped.
 - Then the bridge's own debts: the first-socket trust (Issue#53) and the remaining dialog test gaps (Issue#54).
 
 ## Blockers

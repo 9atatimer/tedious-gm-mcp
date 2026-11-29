@@ -82,6 +82,10 @@ npm run pruefen            # must pass
 
 `build:release` order matters; `npm run build` alone does not bundle.
 
+The pre-commit hook runs Prettier on staged files and rewrites them. Re-read
+a file before editing it again after a commit; text copied from before the
+commit no longer matches.
+
 ## Running the local dev rig
 
 Full clean-slate runbook, including the Claude Desktop wiring and the
