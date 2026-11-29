@@ -2,7 +2,6 @@
 id: task-045
 kind: task
 title: "Rehearse the tavern end to end"
-blocked_by: [task-044]
 implements: docs/design/DESIGN.npc-dialog.md
 created: 2026-11-28
 ---
