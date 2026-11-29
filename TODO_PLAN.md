@@ -88,9 +88,11 @@ it is in `.claude/skills/foundry-battlemap/`.
 
 The project's idea is the AI GM concept (`docs/concepts/ai-gm/`). NPC dialog is on `main` (PR#56). Cut-scenes are designed (`docs/design/DESIGN.cut-scenes.md`, tracked by Issue#69), and a spike proved one runs in Foundry. The owner put cut-scenes first. NPC dialog gets no further work until it has proven itself at a table. In order:
 
-- **task-051** -- the cut-scene architecture record. It is phase 3 for the design the owner funded first. Planning, the test-first build and a live run of all six Crooked Antler cut-scenes follow it. The local `spike/cut-scene` branch is deleted once the build replaces it.
+The GM assistant is not part of the VTT (owner, 2026-11-29; `AGENT.md`). The records were amended to say so, and the adherence gate now runs in CI and before every push.
+
+- **task-052** -- bring NPC dialog's code off the VTT (Issue#73): the scene package from a file, the Foundry binding, a module that relays Foundry ids. The cut-scene build sits on this adapter layer.
+- **Cut-scene planning** -- break `ARCHITECTURE.cut-scenes.md` into test-first tasks. The test-first build and a live run of all six Crooked Antler cut-scenes follow. The local `spike/cut-scene` branch is deleted once the build replaces it.
 - **task-045** -- rehearse the tavern end to end with real players. It is what proves NPC dialog.
-- **task-049** -- adopt the adherence gate in CI, so new code stays held to the bar.
 - **task-050** -- strike Windows from the user docs and the installer tree.
 - NPC dialog's own follow-ups wait until it proves itself (owner, 2026-11-29): task-048 (Issue#61), task-047 (Issue#60) and the test gaps (Issue#54).
 - Then the bridge's own debts: the first-socket trust (Issue#53).

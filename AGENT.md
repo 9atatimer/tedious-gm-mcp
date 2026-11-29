@@ -93,6 +93,13 @@ npm run pruefen            # must pass
 
 `build:release` order matters; `npm run build` alone does not bundle.
 
+The pre-push hook runs the adherence gate (`scripts/adhere-pre-push.sh`):
+each pushed commit is judged against its merge-base with `origin/main` by
+the engine pinned in `gate.yml`'s `tools_ref`, and a lowered or not-run
+verdict stops the push. Husky installs the hooks on `npm ci`, so run it in
+every new worktree before the first push. CI's `adherence` job is the
+required gate either way.
+
 The pre-commit hook runs `npx lint-staged`, which runs `prettier --write` on
 staged `*.ts`, `*.js`, `*.json` and `*.md` files. After a commit, re-read those
 files before editing them again; text copied from before the commit may no
