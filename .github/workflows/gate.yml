@@ -66,7 +66,7 @@ jobs:
       pull-requests: read
     with:
       tools_ref: 90431665ed6cbf238a6e0d1454caa4af76249625
-      base: ${{ (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/tedium/')) && format('{0}^1', github.sha) || '' }}
+      base: ${{ ((github.event_name == 'push' && startsWith(github.ref, 'refs/heads/tedium/')) || (github.event_name == 'workflow_dispatch' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch))) && format('{0}^1', github.sha) || '' }}
       timeout_minutes: 15
     secrets:
       ADHERENCE_OP_SA_TOKEN: ${{ secrets.ADHERENCE_OP_SA_TOKEN }}
