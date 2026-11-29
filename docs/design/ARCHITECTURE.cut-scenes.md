@@ -67,9 +67,9 @@ world document reaches every player's client (measured; Issue#73).
 | Axis of change | Seam | Kind | Why it is a seam |
 |---|---|---|---|
 | How a moment is staged in the VTT: pause, token positions, moves, bubbles, narration (Foundry now) | `Stage` | port | the module is one mechanism; a fake records every act on day one |
-| Where cut-scenes and places come from (a file on the GM's machine now) | `CutSceneSource` | port | the frame must never travel as a world document; tests load fixtures |
+| Where the scene package's cut-scenes and places come from (a file on the GM's machine now) | `CutSceneSource` | port | the frame must never travel as a world document; tests load fixtures |
 | Where cut-scene state lives during play: status, queue, all-of progress, the freeze | `CutSceneStateStore` | port | in memory now, as dialog state is; tests need a fresh one |
-| Which game system names and judges a roll kind | `GameSystem`, extended with `rollOf(raw)` and `rollKinds()` | port (dialog's) | design: a roll "as the game system judges it"; dnd5e names kinds such as insight that are not dialog approaches |
+| Which game system names and judges a roll kind | `GameSystem`: `ClassifiedRoll` gains `kind`, its `approach` may be null, and `rollKinds()` is added | port (dialog's) | design: a roll "as the game system judges it"; dnd5e names kinds such as perception that are not dialog approaches |
 | Which model voices and plans | `LanguageModel` | port (dialog's) | unchanged |
 | GM notices | `TableGateway.notifyGm` | port (dialog's) | unchanged; new notice kinds only |
 | Time | `Clock` | port (dialog's) | every bound is time-based |
@@ -93,18 +93,21 @@ replaces both together but a GM panel replaces only the gateway.
 | `cutscene/domain/stage-line.ts`: the voicing request, built from the dossier, the gist and the lines already posted in this cut-scene; `checkStageLine`, the reply check against the whole table plus must-say words | domain | backend |
 | `cutscene/domain/planning.ts`: the planning request from the premise, the cast's dossiers and the place names; `parsePlannedBeats`, which drops a beat outside the cast or the places and keeps at most the ceiling | domain | backend |
 | `dialog/domain/reply-check.ts`: its general rules (empty, script, length, out-of-setting, narrating a player character) exported for `checkStageLine` | domain | backend |
-| `dialog/domain/ambient.ts`: no ambient line while the freeze is on | domain | backend |
+| `cutscene/domain/commands.ts`: parses `!npc cut start <id>`, `!npc cut stop` and `!npc cut list` | domain | backend |
+| `dialog/domain/ambient.ts`: `AmbientState` gains `frozen`; no ambient line while it is true | domain | backend |
 | `dialog/domain/notices.ts`: the words of the new notices: a refused package, a fallback posted, a GM line skipped, a planned beat dropped, the freeze ceiling | domain | backend |
 | `cutscene/application/cut-scene-service.ts`: the use cases below, and the one runner | application | backend |
 | `cutscene/ports.ts`: `Stage`, `CutSceneSource`, `CutSceneStateStore` | ports | backend |
-| `dialog/ports.ts`: `GameSystem` gains `rollOf` and `rollKinds` | ports | backend |
+| `dialog/ports.ts`: `ClassifiedRoll` gains `kind` and a nullable `approach`; `GameSystem` gains `rollKinds`; `handleCheck` ignores a roll with no approach | ports | backend |
 | `cutscene/adapters/foundry-stage.ts`: `Stage` over bridge queries | adapters | backend |
 | `cutscene/adapters/file-cut-scenes.ts`: reads `CUTSCENE_FILE`, nothing else | adapters | backend |
 | `cutscene/adapters/memory-cut-scene-state.ts` | adapters | backend |
 | `dialog/adapters/dnd5e-game-system.ts`: names every dnd5e skill and ability check as a roll kind | adapters | backend |
-| `dialog/wiring.ts`: builds the cut-scene service when `CUTSCENE_FILE` is set; routes each line, roll, move and GM line to both engines; drives the tick; `!npc cut` commands | composition root | backend |
-| `foundry-module/src/dialog/stage.ts`: the stage queries and the token-move report; resolves the package's scene by name, not the viewed one | adapters | GM browser |
-| `foundry-module/src/dialog/feed.ts`: also forwards a GM's chat line spoken as a voiced NPC, as `stage-gm-line` | adapters | GM browser |
+| `dialog/wiring.ts`: builds the cut-scene service when `CUTSCENE_FILE` is set; routes each line, roll, move and GM line to both engines; drives the tick; offers each GM line to `commands.ts` before dialog's parser; passes `frozen` into `tickAmbient` | composition root | backend |
+| `foundry-connector.ts`: the dialog bridge gains an `onConnect` registration | adapters | backend |
+| `foundry-module/src/dialog/stage.ts`: the stage queries and the token-move report; resolves the package's scene by name, not the viewed one; flags every message it posts | adapters | GM browser |
+| `foundry-module/src/dialog/table.ts`: flags every message it posts, as the stage does | adapters | GM browser |
+| `foundry-module/src/dialog/feed.ts`: also forwards a GM's unflagged chat line whose speaker is a voiced NPC, as `stage-gm-line` | adapters | GM browser |
 | `foundry-module/src/dialog/compose.ts`: registers the stage queries under the user-query guard and the move hook | composition root | browser |
 
 One composition root per runtime, as before: `backend.ts` with
@@ -136,7 +139,7 @@ through `TableGateway` and are not return values.
 | A cut-scene plays from its triggers once | (same; scenario) | CutSceneStateStore |
 | Simultaneous cut-scenes run in package order | (same; scenario) | CutSceneStateStore |
 | A cut-scene set off during another waits | (same; scenario, with `runQueue`) | CutSceneStateStore, Stage |
-| A roll sets a cut-scene off | `hearRoll(raw: unknown, deps) -> SetOffs` | GameSystem, CutSceneStateStore, Stage |
+| A roll sets a cut-scene off | `hearRoll(raw: unknown, deps) -> SetOffs`, through `GameSystem.classify` | GameSystem, CutSceneStateStore, Stage |
 | A roll that falls short sets nothing off | (same; scenario) | GameSystem |
 | A roll against the wrong NPC sets nothing off | (same; scenario) | GameSystem |
 | An unjudged roll sets nothing off | (same; scenario) | GameSystem |
@@ -147,7 +150,7 @@ through `TableGateway` and are not return values.
 | Play freezes | (same; scenario: the move is reverted) | CutSceneStateStore, Stage |
 | A refused move fires no place trigger | (same; scenario) | CutSceneStateStore, Stage |
 | The GM moves tokens during a freeze | (same; scenario) | CutSceneStateStore |
-| A timer sets a cut-scene off | `tick(deps) -> SetOffs` | Clock, DialogStateStore, CutSceneStateStore |
+| A timer sets a cut-scene off | `tick(deps) -> SetOffs` | Clock, DialogStateStore, CutSceneStateStore, Stage |
 | A freeze cannot last forever | (same; scenario) | Clock, CutSceneStateStore, Stage, TableGateway |
 | The GM starts any cut-scene | `gmStart(id: CutSceneId, deps) -> SetOffs` | CutSceneStateStore |
 | Starting a running cut-scene does nothing | (same; scenario) | CutSceneStateStore |
@@ -181,13 +184,22 @@ through `TableGateway` and are not return values.
 | Players are not sent the frame | (same; scenario: a recording `Stage` and `TableGateway` carry no unposted frame text), and the `CutSceneSource` adapter reads only its file | Stage, TableGateway, CutSceneSource |
 | Rolls continue during a cut-scene | `handleCheck` (dialog's, unchanged; scenario: freeze on) | GameSystem, DialogStateStore |
 | NPCs still answer during a cut-scene | `handlePlayerLine` (dialog's, unchanged; scenario: freeze on) | LanguageModel, TableGateway |
-| No ambient line during a cut-scene | `tickAmbient` (dialog's; scenario: freeze on) | CutSceneStateStore, TableGateway |
+| No ambient line during a cut-scene | `tickAmbient` (dialog's; scenario: `frozen` true) | TableGateway |
 
-`runQueue` is the one runner. It is entered after any use case that
-returns a set-off; it returns at once when it is already running, so one
-cut-scene plays at a time. It turns the freeze on before the first beat,
-plays the running cut-scene and then each waiting one, and turns the
-freeze off in a `finally` once none waits.
+`runQueue` is the one runner. The wiring calls it after any use case that
+returns a set-off, without awaiting it, and logs what it throws, so
+`handlePlayerLine` and `handleCheck` never wait on a cut-scene. Whether it
+is draining is held by the cut-scene service instance, not the store; a
+second call returns at once. It turns the freeze on before the first beat
+and plays the running cut-scene and then each waiting one. When none
+waits, it turns the freeze off, then clears its draining mark and checks
+the queue again in one synchronous step, so a set-off that arrived during
+the freeze-off is played, not stranded.
+
+`tick` and `hearMove` ask `Stage.inCombat` before any trigger fires, as
+`hearLine` and `hearRoll` do. Dialog never imports the cut-scene code: the
+wiring hands `tickAmbient` a `frozen` value read from the cut-scene
+service.
 
 ---
 
@@ -197,9 +209,13 @@ freeze off in a `finally` once none waits.
 
 | Responsibility | Component | Seams crossed |
 |---|---|---|
-| Read cut-scenes and places from `CUTSCENE_FILE` on the GM's machine | `file-cut-scenes.ts` | CutSceneSource |
-| Refuse a cut-scene naming an NPC outside the scene package, a place the file does not define, or a roll kind the game system does not name; tell the GM every problem | `frame.ts`, `loadCutScenes` | GameSystem, TableGateway |
+| Read the scene package's cut-scenes and places from `CUTSCENE_FILE` on the GM's machine; the rest of the package still comes from `ScenePackageSource` | `file-cut-scenes.ts` | CutSceneSource |
+| Refuse a cut-scene naming an NPC outside the scene package, a place the scene package does not define, or a roll kind the game system does not name; tell the GM every problem | `frame.ts`, `loadCutScenes` | ScenePackageSource, GameSystem, TableGateway |
 | Never write the frame to a world document, a chat flag or a setting; prepared words cross the bridge only as the text of a line being posted | `cut-scene-service.ts`, `foundry-stage.ts` | Stage |
+
+Places stay part of the scene package, as the design defines them; only
+their store differs. The package's other parts stay in the journal until
+Issue#73 moves them.
 
 The spike's tavern file, `campaigns/tavern-demo/cut-scenes.json` in the
 GM's campaign tree, is the shape the six worked examples extend.
@@ -211,10 +227,11 @@ GM's campaign tree, is the shape the six worked examples extend.
 | Send each `dialog-line` to `handlePlayerLine` and to `hearLine`; neither consumes it | `wiring.ts` | -- |
 | Send each `dialog-roll` to `handleCheck` and to `hearRoll` | `wiring.ts` | -- |
 | A line reaches the backend only with no whisper recipients (the feed drops whispers today); a line with `whisperedTo` set fires nothing | `feed.ts`, `triggers.ts` | -- |
-| Name a roll's kind, character and target from the raw card; judge it against a difficulty | `GameSystem.rollOf`, `GameSystem.judge` | GameSystem |
-| Report a token move on the package's scene: whose token, NPC or player character, its centre in map coordinates, and whether a GM user made it (Foundry's `updateToken` user id, which Foundry's server sets) | `stage.ts`, as `stage-token-moved` | -- |
-| Report a GM's chat line spoken as a voiced NPC, as `stage-gm-line`; it is still posted | `feed.ts` | -- |
+| Name a roll's kind, character and target from the raw card; judge it against a difficulty | `GameSystem.classify`, `GameSystem.judge` | GameSystem |
+| Report a token move on the package's scene: whose token, NPC or player character, its centre in map coordinates, whether a GM user made it (Foundry's `updateToken` user id, which Foundry's server sets), and whether the stage made it (a marker in the update's options) | `stage.ts`, as `stage-token-moved` | -- |
+| Report a GM's chat line whose speaker is a voiced NPC, as `stage-gm-line`; it is still posted. The feed checks this before it drops GM-authored lines, and skips any message the stage or the table posted, which carry the module's posted flag | `feed.ts` | -- |
 | Ask whether combat runs on the package's scene before any trigger fires | `Stage.inCombat` | Stage |
+| Hear the bridge connect | `onConnect` on the dialog bridge | -- |
 
 ### Running one at a time
 
@@ -223,9 +240,14 @@ from (state, event) to state. The queue is the waiting cut-scenes in
 set-off order, with package order breaking ties among those one event set
 off. `CutSceneStateStore` holds each cut-scene's status, the queue, all-of
 progress, the setter-off of each running or waiting cut-scene, the freeze
-snapshot, when the freeze went on, and a stop generation. A beat begun
-under an older stop generation does nothing, so a stop ends the running
-cut-scene at its next step.
+snapshot, when the freeze went on, when the scene started running, and a
+stop generation. A beat begun under an older stop generation does nothing,
+so a stop ends the running cut-scene at its next step.
+
+`tick` records when the scene started running the first time it sees
+`DialogState.running` true, and clears the start time and all-of progress
+when it sees it false. Timers and all-of progress count from that time, to
+within the tick interval.
 
 ### Freeze
 
@@ -234,15 +256,19 @@ cut-scene at its next step.
 | Pause the game for every client, and mark the freeze in a module world setting that holds no frame text | `Stage.freeze(true)` | Stage |
 | Record every player character token's position when the freeze goes on | `Stage.positions()` into the snapshot | Stage, CutSceneStateStore |
 | A reported move of a player character's token, not by a GM, during the freeze: put it back at its snapshot position and fire nothing | `freeze.ts`, `hearMove`, `Stage.place` | Stage |
-| A GM's move during the freeze stays, and an NPC's move fires no place trigger | `freeze.ts`, `triggers.ts` | -- |
+| A move the stage made, a move or a put-back, is never a trigger and never changes the snapshot | `freeze.ts`, `triggers.ts` | -- |
+| A GM's move during the freeze stays and updates the snapshot, so a later put-back returns the token to where the GM left it | `freeze.ts` | CutSceneStateStore |
+| A GM's move of a player character's token fires a place trigger as any move does; the design does not limit place triggers by who moved the token. An NPC's move fires none | `triggers.ts` | -- |
 | Unpause and clear the mark | `Stage.freeze(false)` | Stage |
-| At bridge connect, a set mark means a freeze outlived a backend; lift it | `wiring.ts`, `Stage.freeze(false)` | Stage |
+| At bridge connect, a set mark with no cut-scene running or waiting is a freeze that outlived a backend; lift it. A reconnect during a cut-scene leaves the freeze on | `wiring.ts`, `Stage.freeze(false)` | Stage, CutSceneStateStore |
 | The freeze ceiling: `tick` stops the running cut-scene and drops every waiting one, and tells the GM | `tick`, `lifecycle.ts` | Clock, TableGateway |
 
 Pausing alone is not the freeze. Measured on the spike: a pause blocks
 moves through Foundry's interface, but a player's `TokenDocument#update`
 still moves the token. The put-back is what makes G2 hold by any path. A
-put-back is an instant move, so it is not subject to Issue#68.
+put-back is an instant move, so it is not subject to Issue#68. While the
+bridge is down nothing puts a move back, and only the pause holds; the
+freeze ceiling still lifts the freeze when the bridge returns.
 
 ### Staging a beat
 
@@ -260,22 +286,24 @@ put-back is an instant move, so it is not subject to Issue#68.
 |---|---|---|
 | Voice a gist: the NPC's dossier, the gist and the lines posted so far in this cut-scene; never a fact, never a player line | `stage-line.ts` | -- |
 | Ask the model, raced against the response time | `runQueue` | LanguageModel, Clock |
-| Check the line: the general reply-check rules; no telltale of a secret fact; no telltale of a guarded fact that any player character in the scene has not unlocked; each must-say word present as a whole word or phrase | `checkStageLine` | DialogStateStore, PlayerCharacters |
+| Check the line: the general reply-check rules; no telltale of a secret fact; no telltale of a guarded fact that any player character in the scene has not unlocked; each must-say word present as a whole word or phrase | `checkStageLine`, a pure function of the package, the unlocks, the characters' names and the line | -- |
 | On a refused, empty, failed or late line, post the fallback words and tell the GM; discard a line that arrives later | `runQueue` | Stage, TableGateway |
 | A silenced NPC's line is not posted; a taken-back NPC's gist becomes a GM line | `runQueue` | DialogStateStore |
 | Plan: ask for beats as JSON from the premise, the cast's dossiers and the place names, raced against the planning time; drop a beat outside the cast or the places and keep at most the ceiling; each planned narration and line is AI words and passes `checkStageLine`, and a refused one is dropped with a GM notice | `planning.ts`, `runQueue` | LanguageModel, Clock, TableGateway |
 
 The reply check's own rules move into an exported function, and dialog's
-`checkReply` calls it unchanged. A cut-scene's audience is every player
-character `PlayerCharacters.all()` names, so a guarded fact is tellable on
-the stage only when every one of them has unlocked it.
+`checkReply` calls it unchanged. `runQueue` reads the unlocks from
+`DialogStateStore` and the audience from `PlayerCharacters.all()`, and
+passes both in as values. A guarded fact is tellable on the stage only
+when every one of them has unlocked it: the intersection, over the
+audience, of the guarded facts unlocked for each.
 
 ### The GM
 
 | Responsibility | Component | Seams crossed |
 |---|---|---|
-| `!npc cut start <id>`, `!npc cut stop`, `!npc cut list`, from chat or the console | `gm-commands.ts`, `wiring.ts` | -- |
-| A GM line beat waits for a `stage-gm-line` as its NPC, up to the GM wait; the GM's line is already in chat and is not posted again | `hearGmLine`, `runQueue` | Clock |
+| `!npc cut start <id>`, `!npc cut stop`, `!npc cut list`, from chat or the console | `cutscene/domain/commands.ts`, `wiring.ts` | -- |
+| A GM line beat waits for a `stage-gm-line` as its NPC, up to the GM wait; the GM's line is already in chat and is not posted again. `runQueue` races a promise the service holds for that NPC against `Clock.after(gmWait)`, and `hearGmLine` resolves it | `hearGmLine`, `runQueue` | Clock |
 | With `gmAtTable` false, the scene starts running when the cut-scenes load, and every GM line is skipped after the GM wait | `wiring.ts`, `runQueue` | DialogStateStore |
 
 The GM's presence is declared, not detected: the bridge itself runs in a
@@ -317,6 +345,7 @@ composition root.
 |---|---|---|
 | A cut-scene never fires | nothing happens when the word is said | the backend log; is it armed (`!npc cut list`); is combat running; was the line whispered |
 | Players cannot move after a cut-scene | the game stays paused | `!npc cut stop`; the freeze mark at bridge connect; `freezeCeiling` |
+| The bridge drops during a cut-scene | players' API moves stay; the game stays paused | the backend log; the freeze ceiling lifts the freeze once the bridge is back |
 | Players cannot move at all, outside cut-scenes | a "Movement is set to combat turn" notification | Monk's TokenBar `monks-tokenbar.movement` in `mainland` (`AGENT.md`); not this feature |
 | An NPC jumps instead of walking | the token appears at its end point | Issue#68; the stage's instant-move fallback |
 | Every gist posts its fallback | GM notices name the rule each line broke | the must-say words, the package's telltales, `responseTimeCeiling`, the model |
@@ -370,6 +399,8 @@ No new package dependency.
 - **Detecting the GM from connected users** -- the bridge's own browser is a GM user.
 - **A second runner per cut-scene** -- the design runs one at a time; a single runner makes that structural.
 - **Folding `Stage` into `TableGateway`** -- a GM panel would replace the gateway and not the stage.
+- **A plain state value instead of `CutSceneStateStore`** -- the design names keeping which cut-scenes played across a restart as future work, which is a second store.
+- **A separate `rollOf` on `GameSystem`** -- `classify` already reads the character and target; it gains the kind.
 
 ---
 
