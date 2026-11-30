@@ -243,23 +243,32 @@ auto-activating) was committed and tested while the Forge game still ran
 When a fix lives in `packages/foundry-module`, say it is not live yet and
 work around it in the running game until the release is installed.
 
-## The GM browser: the debug Chrome, never the human's main Chrome
+## The GM browser: the repo's own, never the human's main Chrome
 
-The world is driven from a dedicated debug Chrome whose profile holds the
-Forge login: `~/.cache/chrome-devtools-mcp/chrome-profile`. Attach to it
-with the `chrome-devtools` MCP (`mcp__chrome-devtools__*`) -- calling
-`list_pages` or `new_page` launches it on that profile if it is not
-already running. The game URL is `https://forge-vtt.com/game/tds-mainland`.
+The local game is driven from the Brave that tds-utils `cdp` runs on this
+repo's profile, `.cdp/brave/profile` in the shared clone, with DevTools on
+`127.0.0.1:9322` (the cdp-browser skill). Start it with `cdp up brave`
+from the shared clone. The GM opens `http://localhost:30001`, the one
+origin the bridge accepts; `foundry.isleofmist.net` is the players' URL.
+The GM user and the development password are in `.env`
+(`FOUNDRY_LOCAL_GM_USER`, `FOUNDRY_LOCAL_GM_PASSWORD`).
+
+The Forge game, `https://forge-vtt.com/game/tds-mainland`, is driven from
+the debug Chrome profile `~/.cache/chrome-devtools-mcp/chrome-profile`
+through the `chrome-devtools` MCP, until the subscription ends (task-053).
 
 - Never quit, restart, or attach to the human's everyday Google Chrome
   (`chrome-attached`, `claude-in-chrome`, `osascript quit`). It holds
   their personal session and is not this project's browser.
-- To confirm which browser is up:
-  `ps aux | grep Chrome | grep -oE 'user-data-dir=[^ ]+' | sort -u` must
-  show the profile above.
-- "Restart the browser so I can sign in" means: open the debug Chrome at
-  the game URL, then wait for the human to sign in and launch the world
-  before running the foundry-mcp preflight.
+- To confirm which browser holds the port:
+  `lsof -nP -iTCP:9322 -sTCP:LISTEN`, then that pid's `--user-data-dir`
+  must be the profile above.
+- A tab left open across a Foundry restart is dead: `game.users` is
+  undefined there, and the page may show "Critical Failure!". Close it
+  and sign in again from `/join`, so that only one GM client is bridged.
+- "Restart the browser so I can sign in" means: open the GM browser at
+  the game URL, then wait for the human to sign in before running the
+  foundry-mcp preflight.
 
 ## Tech radar
 
