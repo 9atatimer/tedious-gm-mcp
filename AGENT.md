@@ -116,14 +116,20 @@ gitignored `table.yaml`, and `doctor` checks every port is loopback-only and
 that Access stands in front of the tunnel. Runbook: `docs/ops/table.md`.
 
 Foundry ships a macOS `.app`, but for a dev loop run it **headless** --
-logs go to stdout and no GUI window is in the way. Started this way it
-listens on every interface (see "Foundry: what a client can trust"), so
-use it only on a rig nothing else can reach; otherwise use
-`npm run table -- start foundry`:
+logs go to stdout and no GUI window is in the way. On a rig nothing else
+can reach, run it directly:
 
 ```
 node "/Applications/Foundry Virtual Tabletop.app/Contents/Resources/app/main.mjs" \
   --dataPath="$HOME/Library/Application Support/FoundryVTT" --noupnp --headless
+```
+
+Started that way it listens on every interface ("Foundry: how it binds").
+On any machine others can reach, start Foundry with the table tool
+instead, which binds it to loopback:
+
+```
+npm run table -- start foundry
 ```
 
 Requires Node 24+ (`release.node_version` in the app's own
@@ -275,11 +281,14 @@ Measured on Foundry 13.348. Design module code against these:
   supplies, unchecked. Take who targets what from data a player stamps on
   their own chat message; the server enforces a message's author.
 - A client resolves another user's targets only on the scene it views.
-- Foundry 13 has no listen-address option. Its server calls
-  `listen(port, "0.0.0.0" | "::")` or `listen(port)`, so it binds every
-  interface; a `listenAddress` key in `options.json` is never read (#79).
-  Any rig reachable from a network runs Foundry through the table tool,
-  whose Node preload (`scripts/table/loopback.mjs`) binds it to loopback.
+
+## Foundry: how it binds
+
+Foundry 13 has no option that binds it to loopback. Its server calls
+`listen(port, "0.0.0.0" | "::")` or `listen(port)`, all wildcards, and a
+`listenAddress` key in `options.json` is never read (#79). Any rig
+reachable from a network runs Foundry through the table tool, whose Node
+preload (`scripts/table/loopback.mjs`) binds it to loopback.
 
 Before a doc, a check or a tool tells someone to set an option, set it
 on the rig and observe the effect. The doctor once told the GM to set
@@ -352,8 +361,10 @@ Landing ruleset that requires `gate` is tds-internal
   branches, never worked on.
 - A tedium landing does not close the issues a PR names; close them by
   hand.
-- Confirm a landing by its tree, not its commit messages:
-  `git diff --stat <PR head> origin/main` must be empty. A PR that changes
+- Confirm a landing by its tree, not its commit messages: the PR head is
+  an ancestor of `origin/main`, and
+  `git diff --stat <PR head> origin/main -- <paths the PR changed>` is
+  empty (other PRs may have landed since). A PR that changes
   a workflow file lands as two commits titled `Merge #N`: the merge, then a
   single-parent commit carrying the `.github/workflows/` change (PR#75). A
   PR the owner merges by hand lands as `Merge pull request #N`.
