@@ -299,8 +299,12 @@ async function startOne(component, config, stateDir) {
   });
   if (!spawned) return false;
   if (token) {
-    child.stdio[3].on('error', () => {}); // an early exit closes the pipe; the readiness check reports it
-    child.stdio[3].end(token);
+    const pipe = child.stdio[3];
+    pipe.on('error', () => {}); // an early exit closes the pipe; the readiness check reports it
+    // Close our end once the token is written: an open pipe keeps this
+    // process alive, and whatever then stops it takes cloudflared down too.
+    pipe.end(token, () => pipe.destroy());
+    pipe.unref?.();
   }
   child.unref();
   const identity = identityOf(child.pid) ?? { started: null };
