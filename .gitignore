@@ -7,6 +7,9 @@ node_modules/
 .pnpm-debug.log*
 
 # Environment Files
+# table.yaml names the GM's machine, tunnel and 1Password items
+# (scripts/table; table.example.yaml is the committed shape).
+table.yaml
 .env
 .env.local
 .env.development.local

@@ -1,0 +1,57 @@
+# table.example.yaml -- the shape of table.yaml, which `npm run table`
+# reads (scripts/table/cli.mjs; runbook docs/ops/table.md).
+#
+# Copy it to table.yaml at the repository root and fill in your own paths.
+# table.yaml is gitignored: it names your machine, your tunnel and your
+# 1Password items. It must never hold a secret -- every secret is an op://
+# reference, read with `op read` when the table starts. The tool refuses a
+# literal value under any key that looks like a secret, and refuses
+# settings that would put the backend's control channel or bridge beyond
+# loopback.
+
+foundry:
+  app: /Applications/Foundry Virtual Tabletop 13.app
+  data_path: ~/Library/Application Support/FoundryVTT-v13
+  port: 30001
+  # node: node                       # the Node that runs Foundry; on PATH by default
+
+backend:
+  # A checkout of this repository with `npm run build:release` done.
+  checkout: ~/workplace/gamestuff/tedious-gm-mcp
+  env:
+    LOG_LEVEL: info
+    FOUNDRY_MCP_IDLE_SHUTDOWN_MS: 172800000
+    COMFYUI_ENABLED: true
+    COMFYUI_HOST: 127.0.0.1
+    COMFYUI_PORT: 8000
+    DIALOG_ENABLED: true
+    DIALOG_MODEL_ENDPOINT: http://127.0.0.1:11434/v1
+    DIALOG_MODEL: gemma4:e4b
+    # DIALOG_MODEL_API_KEY: op://<vault>/<item>/password   # only for a hosted model
+    # FOUNDRY_ALLOWED_ORIGINS defaults to http://localhost:<foundry port>,
+    # plus https://<tunnel hostname> when a tunnel is configured.
+
+comfyui:                               # optional: map generation
+  python: ~/workplace/OSS/comfyui/.venv/bin/python3
+  main: ~/ComfyUI-Installs/ComfyUI/ComfyUI/main.py
+  base_directory: ~/workplace/OSS/comfyui
+  port: 8000                           # always on 127.0.0.1
+
+ollama:                                # optional: the NPC dialog model
+  url: http://127.0.0.1:11434          # must be loopback
+  models: [gemma4:e4b]                 # doctor checks each is pulled
+  manage: false                        # true: start `ollama serve` too
+
+tunnel:                                # optional: players reach Foundry through Cloudflare Access
+  hostname: foundry.example.net
+  # The remotely managed tunnel's run token. The tunnel, its ingress and its
+  # DNS record live in your infrastructure repo, not here. Prefer the login
+  # Keychain, seeded once from 1Password by `npm run table -- seed`, which
+  # you run yourself in a terminal; start then reads it with no 1Password
+  # prompt. An op:// reference works too, and is read at every start.
+  token: keychain://table.foundry-tunnel/foundry-tunnel
+  seed_from: op://<vault>/<item>/password
+  access_team_domain: <team>.cloudflareaccess.com
+  # protocol: http2                    # http2 over IPv4 is the reliable default
+  # edge_ip_version: 4
+  # cloudflared: cloudflared
