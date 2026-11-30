@@ -113,7 +113,11 @@ backend if none is listening.
 ## Start the rig
 
 **Foundry, headless.** Better than the GUI for development: logs go to
-stdout and no window is in the way.
+stdout and no window is in the way. Started this way Foundry listens on
+every interface, because Foundry has no option to bind it to loopback
+(#79). On any machine others can reach, start the whole rig with
+`npm run table -- start` instead (`docs/ops/table.md`), which binds
+Foundry to loopback.
 
 ```
 node "/Applications/Foundry Virtual Tabletop.app/Contents/Resources/app/main.mjs" \

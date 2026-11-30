@@ -116,7 +116,10 @@ gitignored `table.yaml`, and `doctor` checks every port is loopback-only and
 that Access stands in front of the tunnel. Runbook: `docs/ops/table.md`.
 
 Foundry ships a macOS `.app`, but for a dev loop run it **headless** --
-logs go to stdout and no GUI window is in the way:
+logs go to stdout and no GUI window is in the way. Started this way it
+listens on every interface (see "Foundry: what a client can trust"), so
+use it only on a rig nothing else can reach; otherwise use
+`npm run table -- start foundry`:
 
 ```
 node "/Applications/Foundry Virtual Tabletop.app/Contents/Resources/app/main.mjs" \
@@ -272,6 +275,16 @@ Measured on Foundry 13.348. Design module code against these:
   supplies, unchecked. Take who targets what from data a player stamps on
   their own chat message; the server enforces a message's author.
 - A client resolves another user's targets only on the scene it views.
+- Foundry 13 has no listen-address option. Its server calls
+  `listen(port, "0.0.0.0" | "::")` or `listen(port)`, so it binds every
+  interface; a `listenAddress` key in `options.json` is never read (#79).
+  Any rig reachable from a network runs Foundry through the table tool,
+  whose Node preload (`scripts/table/loopback.mjs`) binds it to loopback.
+
+Before a doc, a check or a tool tells someone to set an option, set it
+on the rig and observe the effect. The doctor once told the GM to set
+`listenAddress` because the key sat in `options.json`; Foundry never reads
+it, and the LAN could still reach Foundry around Access (#79).
 
 ## Live tests write into the campaign
 
@@ -339,6 +352,11 @@ Landing ruleset that requires `gate` is tds-internal
   branches, never worked on.
 - A tedium landing does not close the issues a PR names; close them by
   hand.
+- Confirm a landing by its tree, not its commit messages:
+  `git diff --stat <PR head> origin/main` must be empty. A PR that changes
+  a workflow file lands as two commits titled `Merge #N`: the merge, then a
+  single-parent commit carrying the `.github/workflows/` change (PR#75). A
+  PR the owner merges by hand lands as `Merge pull request #N`.
 
 ## .claude/settings.local.json is local only
 
