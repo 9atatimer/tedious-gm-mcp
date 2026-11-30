@@ -83,9 +83,13 @@ export function judgePublicEndpoint(answer, accessTeamDomain) {
   return { ...fail(`public endpoint: answered ${status} without Access in front of it`), exposed: true };
 }
 
-/** A tunnel credential file on disk is a secret outside 1Password. */
+/**
+ * A tunnel credential file on disk is a secret outside 1Password, and
+ * cert.pem from `cloudflared login` can create, run and delete every tunnel
+ * on its zone.
+ */
 export function judgeLegacyCredentials(files) {
-  const found = files.filter(f => TUNNEL_CREDENTIAL.test(f));
+  const found = files.filter(f => TUNNEL_CREDENTIAL.test(f) || f === 'cert.pem');
   if (found.length > 0) return warn(`~/.cloudflared holds tunnel credentials outside 1Password (${found.join(', ')}); retire the tunnel or move to a token run`);
   return pass('~/.cloudflared: no tunnel credentials on disk');
 }

@@ -18,6 +18,7 @@ GM's machine, in order:
 | `restart` | stop, then start                                                                           |
 | `status`  | what runs, its pid, and whether this tool started it                                       |
 | `doctor`  | checks everything below; exits 1 on any failure                                            |
+| `seed`    | copies the tunnel token from 1Password into the login Keychain; you run it, in a terminal  |
 
 Name components to act on only those: `npm run table -- restart backend`.
 
@@ -35,12 +36,13 @@ Name components to act on only those: `npm run table -- restart backend`.
 - With a tunnel: Foundry's `hostname` is the tunnel's, with `proxySSL: true` and `proxyPort: 443`.
 - With a tunnel: an anonymous request to the public hostname is sent to the Access login. Any other answer fails, and says whether the table is exposed or just unreachable.
 - The Ollama models the config lists are pulled, and the backend is built.
-- A warning if `~/.cloudflared` still holds a locally-managed tunnel's credentials, a secret outside 1Password.
+- A warning if `~/.cloudflared` still holds a locally managed tunnel's credentials, or `cert.pem` from `cloudflared login`, which can manage every tunnel on its zone.
 
 ## Security decisions
 
 - **The tunnel fails closed.** `start` opens it only if Foundry is bound to loopback and set up for the proxy. Once it is up, `start` makes the anonymous request. If anything but the Access login answers, it stops the tunnel at once.
-- **Secrets never touch argv, a file or a log.** The tunnel token reaches `cloudflared` on a file descriptor (`--token-file /dev/fd/3`). Backend secrets reach it in its environment. Both are read with `op read` at start.
+- **Secrets never touch argv, a file or a log.** The tunnel token reaches `cloudflared` on a file descriptor (`--token-file /dev/fd/3`). Backend secrets reach it in its environment, read with `op read` at start.
+- **The tunnel token's runtime copy is in the login Keychain** (`keychain://<service>/<account>`), as the fleet's tunnel policy asks. Its durable copy is in a 1Password connector vault that grants no service account. `seed` copies it across. It refuses to run without a terminal or under a 1Password service account, and passes the token to `security -i` on stdin.
 - **cloudflared runs a remotely managed tunnel.** Its ingress is in the infrastructure repository, reviewed, not in a file on this machine. The tool gives `cloudflared` an empty `--config` in its state dir, so it never falls back to `~/.cloudflared/config.yml`.
 - **The backend stays local.** The config refuses `FOUNDRY_REMOTE_MODE=true` and a non-loopback `FOUNDRY_MCP_CONTROL_HOST`. `FOUNDRY_ALLOWED_ORIGINS` is always set, so the backend never trusts the first origin it sees.
 - **Nothing is installed globally.** Logs and pid files go to `$XDG_STATE_HOME/tedious-gm-mcp/table` (`~/.local/state/...`), mode 700. `table.yaml` is refused if others can write it.

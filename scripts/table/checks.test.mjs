@@ -77,6 +77,10 @@ describe('judgeLegacyCredentials', () => {
     expect(judgeLegacyCredentials(['0a1b2c3d-1111-2222-3333-444455556666.json', 'cert.pem']).level).toBe('warn');
   });
 
+  it('given the cloudflared login certificate on disk, when judged, then it warns, because it manages every tunnel on the zone', () => {
+    expect(judgeLegacyCredentials(['cert.pem', 'config.yml'])).toMatchObject({ level: 'warn', message: expect.stringMatching(/cert\.pem/) });
+  });
+
   it('given only Access login tokens, when judged, then it passes', () => {
     expect(judgeLegacyCredentials(['tedium.api9.com-abc-token', 'config.yml']).level).toBe('pass');
   });

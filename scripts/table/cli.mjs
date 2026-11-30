@@ -3,7 +3,7 @@
  * table -- start, stop and doctor the GM's whole table: Ollama, ComfyUI,
  * Foundry, the MCP backend and the Cloudflare tunnel in front of Foundry.
  *
- *   node scripts/table/cli.mjs <start|stop|restart|status|doctor> [component...] [--config <path>]
+ *   node scripts/table/cli.mjs <start|stop|restart|status|doctor|seed> [component...] [--config <path>]
  *   npm run table -- doctor
  *
  * The table's details live in a gitignored table.yaml at the repository root
@@ -24,13 +24,13 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { judgeBinding, judgeFoundryOptions, judgeLegacyCredentials, judgeModels, judgePublicEndpoint } from './checks.mjs';
-import { parseConfig } from './config.mjs';
+import { KEYCHAIN_REF, parseConfig } from './config.mjs';
 import { planComponents, START_ORDER, STOP_ORDER } from './plan.mjs';
 
 // Constants
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
-const VERBS = ['start', 'stop', 'restart', 'status', 'doctor'];
+const VERBS = ['start', 'stop', 'restart', 'status', 'doctor', 'seed'];
 const READY_TIMEOUT_MS = { ollama: 30_000, comfyui: 180_000, foundry: 90_000, backend: 30_000, tunnel: 45_000 };
 const STOP_TIMEOUT_MS = 15_000;
 const MARK = { pass: 'ok  ', warn: 'WARN', fail: 'FAIL' };
@@ -135,6 +135,42 @@ function programMarker(component) {
   return component.name === 'tunnel' ? argv[argv.indexOf('--config') + 1] : (argv[1] ?? argv[0]);
 }
 
+/** A secret by reference: 1Password (op://) or the login Keychain (keychain://). */
+function readSecret(ref) {
+  const keychain = KEYCHAIN_REF.exec(ref);
+  if (!keychain) return opRead(ref);
+  try {
+    return execFileSync('security', ['find-generic-password', '-s', keychain[1], '-a', keychain[2], '-w'], {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+    }).replace(/\n$/, '');
+  } catch {
+    throw new Error(`no Keychain item for service ${keychain[1]}, account ${keychain[2]}; a human runs \`npm run table -- seed\``);
+  }
+}
+
+/**
+ * seed: copy the tunnel token from 1Password into the login Keychain.
+ * A human runs it in a terminal, never an agent or a service account: the
+ * token's vault grants no service account. The token goes to `security -i`
+ * on stdin, so it is never on a command line, and it is never printed.
+ */
+function seed(config) {
+  const tunnel = config.tunnel;
+  const keychain = tunnel && KEYCHAIN_REF.exec(tunnel.token);
+  if (!keychain || !tunnel.seedFrom) die('seed needs tunnel.token as keychain://<service>/<account> and tunnel.seed_from as op://...');
+  if (!process.stdin.isTTY) die('run seed yourself, in a terminal: it is an interactive 1Password session');
+  if (process.env.OP_SERVICE_ACCOUNT_TOKEN || process.env.OP_CONNECT_TOKEN) die('a 1Password service account or Connect token is set; unset it -- seeding is a human session');
+  const token = opRead(tunnel.seedFrom);
+  if (!/^[A-Za-z0-9+/=_-]+$/.test(token)) die('the item does not hold a tunnel token');
+  execFileSync('security', ['-i'], {
+    input: `add-generic-password -U -s ${keychain[1]} -a ${keychain[2]} -T /usr/bin/security -w "${token}"\n`,
+    stdio: ['pipe', 'ignore', 'pipe'],
+  });
+  execFileSync('security', ['find-generic-password', '-s', keychain[1], '-a', keychain[2]], { stdio: 'ignore' });
+  say(`  ok   tunnel: token seeded into the Keychain (service ${keychain[1]}); restart the tunnel to use it`);
+}
+
 function opRead(ref) {
   try {
     return execFileSync('op', ['read', '--no-newline', ref], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
@@ -207,7 +243,7 @@ async function startOne(component, config, stateDir) {
 
   const { argv, env, secretEnv, tokenRef } = component.command;
   const resolved = Object.fromEntries(Object.entries(secretEnv).map(([k, ref]) => [k, opRead(ref)]));
-  const token = tokenRef ? opRead(tokenRef) : null;
+  const token = tokenRef ? readSecret(tokenRef) : null;
   const logPath = join(stateDir, `${component.name}.log`);
   const log = openSync(logPath, 'a', 0o600);
   const child = spawn(argv[0], argv.slice(1), {
@@ -334,6 +370,9 @@ async function main() {
     }
     case 'status':
       status(inOrder(START_ORDER), stateDir);
+      break;
+    case 'seed':
+      seed(config);
       break;
     case 'doctor':
       process.exitCode = (await doctor(inOrder(START_ORDER), config, stateDir)) ? 0 : 1;

@@ -45,8 +45,12 @@ ollama:                                # optional: the NPC dialog model
 tunnel:                                # optional: players reach Foundry through Cloudflare Access
   hostname: foundry.example.net
   # The remotely managed tunnel's run token. The tunnel, its ingress and its
-  # DNS record live in your infrastructure repo, not here.
-  token: op://<vault>/<item>/password
+  # DNS record live in your infrastructure repo, not here. Prefer the login
+  # Keychain, seeded once from 1Password by `npm run table -- seed`, which
+  # you run yourself in a terminal; start then reads it with no 1Password
+  # prompt. An op:// reference works too, and is read at every start.
+  token: keychain://table.foundry-tunnel/foundry-tunnel
+  seed_from: op://<connector-vault>/<item>/password
   access_team_domain: <team>.cloudflareaccess.com
   # protocol: http2                    # http2 over IPv4 is the reliable default
   # edge_ip_version: 4

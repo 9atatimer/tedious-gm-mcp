@@ -18,6 +18,8 @@ import { parse } from 'yaml';
 
 const SECRET_KEY = /(KEY|TOKEN|SECRET|PASSWORD|CREDENTIAL)/i;
 const OP_REF = /^op:\/\/[^/\s]+\/[^/\s]+\/\S+$/;
+// A login Keychain item, by service and account: keychain://<service>/<account>.
+export const KEYCHAIN_REF = /^keychain:\/\/([^/\s]+)\/([^/\s]+)$/;
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '::1', '[::1]']);
 
 const SECTIONS = {
@@ -26,7 +28,7 @@ const SECTIONS = {
   backend: ['checkout', 'node', 'env'],
   comfyui: ['python', 'main', 'base_directory', 'port'],
   ollama: ['url', 'models', 'manage'],
-  tunnel: ['hostname', 'token', 'access_team_domain', 'protocol', 'edge_ip_version', 'cloudflared', 'metrics_port'],
+  tunnel: ['hostname', 'token', 'seed_from', 'access_team_domain', 'protocol', 'edge_ip_version', 'cloudflared', 'metrics_port'],
 };
 
 // Helpers
@@ -86,6 +88,14 @@ function sectionReader(name, value, problems, home) {
     secret(key) {
       const v = this.text(key);
       if (v !== null && !OP_REF.test(v)) problems.push(`${at(key)}: a secret must be an op:// reference`);
+      return v;
+    },
+    /** A secret kept in 1Password or in the login Keychain. */
+    storedSecret(key) {
+      const v = this.text(key);
+      if (v !== null && !OP_REF.test(v) && !KEYCHAIN_REF.test(v)) {
+        problems.push(`${at(key)}: a secret must be an op:// or keychain://<service>/<account> reference`);
+      }
       return v;
     },
     raw(key) {
@@ -153,9 +163,16 @@ export function parseConfig(text, { home }) {
   if (doc.tunnel !== undefined && doc.tunnel !== null) {
     const r = sectionReader('tunnel', doc.tunnel, problems, home);
     if (r) {
+      const token = r.storedSecret('token');
+      // seed_from: where `table seed` copies the token from, into the Keychain.
+      const seedFrom = r.raw('seed_from') === undefined ? null : r.secret('seed_from');
+      if (seedFrom && token && !KEYCHAIN_REF.test(token)) {
+        problems.push('tunnel.seed_from: only seeds a keychain:// token; with an op:// token there is nothing to seed');
+      }
       tunnel = {
         hostname: r.text('hostname'),
-        token: r.secret('token'),
+        token,
+        seedFrom,
         accessTeamDomain: r.text('access_team_domain'),
         protocol: r.text('protocol', 'http2'),
         edgeIpVersion: String(r.raw('edge_ip_version') ?? '4'),

@@ -68,7 +68,7 @@ describe('parseConfig', () => {
 
   it('given a tunnel whose token is a literal, when parsed, then it is refused', () => {
     const text = `${MINIMAL}tunnel:\n  hostname: foundry.example.net\n  token: eyJhIjoi\n  access_team_domain: team.cloudflareaccess.com\n`;
-    expect(problemsOf(text)).toEqual([expect.stringMatching(/tunnel\.token: a secret must be an op:\/\/ reference/)]);
+    expect(problemsOf(text)).toEqual([expect.stringMatching(/tunnel\.token: a secret must be an op:\/\/ or keychain/)]);
   });
 
   it('given a tunnel without an Access team domain, when parsed, then it is refused', () => {
@@ -83,6 +83,7 @@ describe('parseConfig', () => {
     expect(result.config.tunnel).toEqual({
       hostname: 'foundry.example.net',
       token: 'op://V/i/password',
+      seedFrom: null,
       accessTeamDomain: 'team.cloudflareaccess.com',
       protocol: 'http2',
       edgeIpVersion: '4',
@@ -90,6 +91,24 @@ describe('parseConfig', () => {
       metricsPort: 20242,
     });
     expect(result.config.backend.env.FOUNDRY_ALLOWED_ORIGINS).toBe('http://localhost:30001,https://foundry.example.net');
+  });
+
+  it('given a tunnel token in the Keychain seeded from 1Password, when parsed, then both references are kept', () => {
+    const text = `${MINIMAL}tunnel:\n  hostname: foundry.example.net\n  token: keychain://table.foundry-tunnel/foundry-tunnel\n  seed_from: op://V/foundry-tunnel/password\n  access_team_domain: team.cloudflareaccess.com\n`;
+    const result = parseConfig(text, { home: HOME });
+    expect(result.ok).toBe(true);
+    expect(result.config.tunnel.token).toBe('keychain://table.foundry-tunnel/foundry-tunnel');
+    expect(result.config.tunnel.seedFrom).toBe('op://V/foundry-tunnel/password');
+  });
+
+  it('given seed_from with a token that is not in the Keychain, when parsed, then it is refused', () => {
+    const text = `${MINIMAL}tunnel:\n  hostname: foundry.example.net\n  token: op://V/i/password\n  seed_from: op://V/i/password\n  access_team_domain: team.cloudflareaccess.com\n`;
+    expect(problemsOf(text)).toEqual([expect.stringMatching(/tunnel\.seed_from: only seeds a keychain:\/\/ token/)]);
+  });
+
+  it('given a malformed keychain reference, when parsed, then it is refused', () => {
+    const text = `${MINIMAL}tunnel:\n  hostname: foundry.example.net\n  token: keychain://only-a-service\n  access_team_domain: team.cloudflareaccess.com\n`;
+    expect(problemsOf(text)).toEqual([expect.stringMatching(/tunnel\.token: a secret must be an op:\/\/ or keychain:\/\/<service>\/<account> reference/)]);
   });
 
   it('given allowed origins set by hand, when parsed, then they are kept as written', () => {
