@@ -84,15 +84,25 @@ it is in `.claude/skills/foundry-battlemap/`.
 `HOWTO.md` carries what all of that taught us.
 `docs/concepts/npc-dialog/` holds an unfunded idea captured this session.
 
+The owner now hosts games from the local v13 rig instead of Forge
+(2026-11-29). Players reach it at `foundry.isleofmist.net` through a
+remotely managed Cloudflare tunnel behind Access (tds-internal
+`ops/terraform/foundry-tunnel`, applied and verified 2026-11-29). The table
+tool (`npm run table`, `docs/ops/table.md`) starts and doctors the whole
+rig, and binds Foundry to loopback, which Foundry cannot do itself (#79).
+Dropping the Forge subscription waits for task-053.
+
 ## Now
 
 The project's idea is the AI GM concept (`docs/concepts/ai-gm/`). NPC dialog is on `main` (PR#56). Cut-scenes are designed (`docs/design/DESIGN.cut-scenes.md`, tracked by Issue#69), and a spike proved one runs in Foundry. The owner put cut-scenes first. NPC dialog gets no further work until it has proven itself at a table. In order:
 
-The GM assistant is not part of the VTT (owner, 2026-11-29; `AGENT.md`). The records were amended to say so, and the adherence gate now runs in CI and before every push.
+The GM assistant is not part of the VTT (owner, 2026-11-29; `AGENT.md`). The records were amended to say so, and the adherence gate now runs in CI and before every push (task-049, done).
 
 - **task-052** -- bring NPC dialog's code off the VTT (Issue#73): the scene package from a file, the Foundry binding, a module that relays Foundry ids. The cut-scene build sits on this adapter layer.
 - **Cut-scene planning** -- break `ARCHITECTURE.cut-scenes.md` into test-first tasks. The test-first build and a live run of all six Crooked Antler cut-scenes follow. The local `spike/cut-scene` branch is deleted once the build replaces it.
-- **task-045** -- rehearse the tavern end to end with real players. It is what proves NPC dialog.
+- **task-045** -- rehearse the tavern end to end with real players. It is what proves NPC dialog. Now unblocked: a remote player (Jason, `thedarklorde`, Corin Darksword) reaches the rig through the tunnel. Until Issue#73 is fixed, a player's client receives the whole scene package; tell the tester.
+- **task-053** -- make `mainland` self-contained before the Forge subscription ends.
+- **The table tool's shell tests** (Issue#81) -- its fail-closed paths are proven only by hand.
 - **task-050** -- strike Windows from the user docs and the installer tree.
 - NPC dialog's own follow-ups wait until it proves itself (owner, 2026-11-29): task-048 (Issue#61), task-047 (Issue#60) and the test gaps (Issue#54).
 - Then the bridge's own debts: the first-socket trust (Issue#53).
@@ -129,6 +139,8 @@ machine -- every number is M1 Max / MPS, where Flux costs ~20 s per step
 against SDXL's ~2.5 s, and that ratio is what makes schnell usable and dev
 not.
 
+Triage 2026-11-29: kept as wip, no new evidence.
+
 ### 1. The two halves disagree about whether the connection is permanent
 
 about: wip
@@ -147,6 +159,8 @@ it. On WebRTC the module does not merely give up; it keeps claiming
 "connected" over a dead peer, while websocket mode reconnected unaided after
 several restarts (task-004, second shape). So the transport choice is part of
 the lifecycle contract, not just the retry policy.
+
+Triage 2026-11-29: kept as wip, no new evidence.
 
 ### 2. Tools written this session were not built test-first, and it showed
 
@@ -171,25 +185,7 @@ is local discipline, not a guarantee.
 
 Triage 2026-11-28: kept as wip. CI now runs both packages' tests on every PR (PR#49), which closes the "local discipline" gap; the adversarial-harness question stays open, and the PR#51, PR#55 and PR#56 panels each found I/O and trust defects that the author's own tests missed.
 
-### 3. Verify a compatibility claim by running it, not by reading the manifest
-
-about: wip
-
-Most of a day went into reasoning about whether the module would work on
-Foundry 13 -- reading declared ranges, scraping package pages, installing
-typings as evidence. Installing 13.348 and looking settled it in minutes, and
-also produced the number that actually mattered: 42 of 44 modules available
-versus 34 on v14.
-
-Unsettled as to how far it generalises. Standing up a whole second environment
-is not always cheap, and here it was only cheap because the licence, the
-export and the asset library were already in hand. The narrower and probably
-correct version: when a decision is one-way -- and a world migration is -- the
-cost of testing it is almost always less than the cost of being wrong.
-
-Triage 2026-09-13 (lesson 3): kept as wip, no new evidence.
-
-Triage 2026-11-29: kept as wip. More evidence for the narrow version: a one-hour spike on the v13 rig showed that a cut-scene runs in Foundry. The same run found silently refused token moves (Issue#68) and a world module that blocks player movement. Reading code could not have found either.
+Triage 2026-11-29: kept as wip. More evidence for an adversarial pass: the table tool (PR#78), built test-first with 45 tests, drew 16 security findings from one fresh reviewer; the hook fix (PR#77) drew 6; the shell still has no tests (Issue#81). Whether an adversarial review becomes a standing requirement for tools that start processes or face the network is still open.
 
 ### A live table is not a dev rig
 
@@ -218,3 +214,5 @@ scene rect, and a character name means that character's player. Unsettled:
 whether player-visible effects -- activation, pulling users, revealing
 tokens -- need a standing confirm-first rule in the skill, or whether
 per-default fixes like #3 are enough.
+
+Triage 2026-11-29: kept as wip. New evidence for the same mechanism, state not re-read before acting: the doctor's `listenAddress` advice was written from a key's presence in `options.json`, not from running it (#79; the settled rule is now in `AGENT.md`).
