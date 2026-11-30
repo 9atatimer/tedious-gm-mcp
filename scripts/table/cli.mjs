@@ -404,7 +404,7 @@ async function main() {
   const args = parseArgs(process.argv.slice(2));
   const config = loadConfig(args.config);
   const stateDir = stateDirFor(config);
-  const all = planComponents(config, { stateDir });
+  const all = planComponents(config, { stateDir, loopbackModule: join(REPO_ROOT, 'scripts', 'table', 'loopback.mjs') });
   const missing = args.only.filter(n => !all.some(c => c.name === n));
   if (missing.length > 0) die(`not in ${args.config}: ${missing.join(', ')}`);
   const chosen = args.only.length > 0 ? all.filter(c => args.only.includes(c.name)) : all;
