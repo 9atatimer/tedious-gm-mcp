@@ -100,7 +100,8 @@ The GM assistant is not part of the VTT (owner, 2026-11-29; `AGENT.md`). The rec
 
 - **task-052** -- bring NPC dialog's code off the VTT (Issue#73): the scene package from a file, the Foundry binding, a module that relays Foundry ids. The cut-scene build sits on this adapter layer.
 - **Cut-scene planning** -- break `ARCHITECTURE.cut-scenes.md` into test-first tasks. The test-first build and a live run of all six Crooked Antler cut-scenes follow. The local `spike/cut-scene` branch is deleted once the build replaces it.
-- **task-045** -- rehearse the tavern end to end with real players. It is what proves NPC dialog. Now unblocked: a remote player (Jason, `thedarklorde`, Corin Darksword) reaches the rig through the tunnel. Until Issue#73 is fixed, a player's client receives the whole scene package; tell the tester.
+- **task-045** -- rehearse the tavern end to end with real players. It is what proves NPC dialog. Now unblocked: a remote player (Jason, `thedarklorde`, Corin Darksword) reaches the rig through the tunnel. Until Issue#73 is fixed, a player's client receives the whole scene package; tell the tester. First run 2026-11-30 with Jason; its findings are Issue#83 to Issue#105, not yet triaged.
+- **The shared account password** (Issue#107, security) -- every local account shares a weak password, now reachable through the tunnel. The owner decides before the next session with players.
 - **task-053** -- make `mainland` self-contained before the Forge subscription ends.
 - **The table tool's shell tests** (Issue#81) -- its fail-closed paths are proven only by hand.
 - **task-050** -- strike Windows from the user docs and the installer tree.
