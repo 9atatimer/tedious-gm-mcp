@@ -110,6 +110,11 @@ longer match.
 Full clean-slate runbook, including the Claude Desktop wiring and the
 verification steps: `docs/DEV-ENVIRONMENT.md`. The essentials:
 
+`npm run table -- <start|stop|restart|status|doctor>` runs the whole table
+(Ollama, ComfyUI, Foundry, the backend, the Cloudflare tunnel) from the
+gitignored `table.yaml`, and `doctor` checks every port is loopback-only and
+that Access stands in front of the tunnel. Runbook: `docs/ops/table.md`.
+
 Foundry ships a macOS `.app`, but for a dev loop run it **headless** --
 logs go to stdout and no GUI window is in the way:
 

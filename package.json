@@ -17,7 +17,9 @@
     "bundle:server": "npm run build:bundle --workspace=packages/mcp-server",
     "build:release": "npm run build:shared && npm run build:server && npm run bundle:server && npm run build:foundry",
     "installer:stage": "node installer/build-nsis.js --skip-download --skip-nsis",
-    "test": "npm run test --workspaces --if-present && npm run test:hooks",
+    "test": "npm run test --workspaces --if-present && npm run test:hooks && npm run test:table",
+    "test:table": "vitest run scripts/table",
+    "table": "node scripts/table/cli.mjs",
     "test:hooks": "bash scripts/adhere-pre-push.test.sh",
     "lint": "eslint . --ext .ts,.js",
     "lint:fix": "eslint . --ext .ts,.js --fix",
@@ -50,7 +52,8 @@
     "madge": "^8.0.0",
     "prettier": "^3.0.0",
     "typescript": "^5.0.0",
-    "vitest": "^3.2.4"
+    "vitest": "^3.2.4",
+    "yaml": "^2.8.4"
   },
   "engines": {
     "node": ">=18.0.0",

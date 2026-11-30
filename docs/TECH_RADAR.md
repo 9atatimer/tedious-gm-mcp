@@ -22,6 +22,7 @@ composition root, never imported by domain code.
 | Hooks            | husky + lint-staged                             |                                                                                         |
 | Bundling         | esbuild                                         | The backend bundle.                                                                     |
 | Validation       | zod                                             | At input boundaries.                                                                    |
+| YAML             | yaml (eemeli/yaml)                              | Parses the gitignored `table.yaml` in `scripts/table`; was already in the lockfile.     |
 | MCP              | @modelcontextprotocol/sdk                       | The MCP server surface.                                                                 |
 | Bridge transport | ws                                              | Backend <-> module WebSocket.                                                           |
 | Logging          | winston                                         | The backend's logger; never hand-roll one.                                              |
@@ -32,7 +33,7 @@ composition root, never imported by domain code.
 | LLM access       | OpenAI-compatible endpoints                     | One adapter (`openai-compat-model.ts`); endpoint, model id and key are edge parameters. |
 | HTTP server      | node:http (built in)                            | The loopback GM console; no web framework.                                              |
 | Secrets          | 1Password, injected with `op run` / `op read`   | Never a file, never committed.                                                          |
-| CI               | GitHub Actions                                  | `gate.yml` is the one required check; tedium lands behind it.                          |
+| CI               | GitHub Actions                                  | `gate.yml` is the one required check; tedium lands behind it.                           |
 | Hygiene          | knip, madge                                     | Dead code and import cycles.                                                            |
 
 ## Trial
