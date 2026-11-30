@@ -44,7 +44,7 @@ function plainCommand(argv, env = {}) {
 // Entry point
 
 /** The components the config describes, in START_ORDER. */
-export function planComponents(config, { stateDir }) {
+export function planComponents(config, { stateDir, loopbackModule }) {
   const components = [];
 
   if (config.ollama) {
@@ -72,7 +72,8 @@ export function planComponents(config, { stateDir }) {
     name: 'foundry',
     ports: [f.port],
     health: `http://127.0.0.1:${f.port}/api/status`,
-    command: plainCommand([f.node, `${f.app}/Contents/Resources/app/main.mjs`, `--dataPath=${f.dataPath}`, `--port=${f.port}`, '--noupnp', '--headless']),
+    // Through the loopback preload: Foundry 13 binds every interface and has no option to stop it (Issue#79).
+    command: plainCommand([f.node, '--import', loopbackModule, `${f.app}/Contents/Resources/app/main.mjs`, `--dataPath=${f.dataPath}`, `--port=${f.port}`, '--noupnp', '--headless']),
   });
 
   const b = config.backend;

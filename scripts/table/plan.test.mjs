@@ -52,7 +52,7 @@ tunnel:
 function plan() {
   const parsed = parseConfig(TEXT, { home: '/home/gm' });
   if (!parsed.ok) throw new Error(parsed.problems.join('; '));
-  return planComponents(parsed.config, { stateDir: '/state' });
+  return planComponents(parsed.config, { stateDir: '/state', loopbackModule: '/repo/scripts/table/loopback.mjs' });
 }
 
 describe('planComponents', () => {
@@ -73,9 +73,11 @@ describe('planComponents', () => {
     expect(argv.slice(argv.indexOf('--listen'), argv.indexOf('--listen') + 2)).toEqual(['--listen', '127.0.0.1']);
   });
 
-  it('given foundry, when planned, then it runs headless without UPnP on the configured port', () => {
+  it('given foundry, when planned, then it runs through the loopback preload, headless, without UPnP, on the configured port', () => {
     expect(plan().find(c => c.name === 'foundry').command.argv).toEqual([
       'node',
+      '--import',
+      '/repo/scripts/table/loopback.mjs',
       '/Apps/Foundry.app/Contents/Resources/app/main.mjs',
       '--dataPath=/data/foundry',
       '--port=30001',

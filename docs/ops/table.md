@@ -32,7 +32,7 @@ Name components to act on only those: `npm run table -- restart backend`.
 
 - Every component runs, and answers its health check (`/api/status`, `/system_stats`, `/api/tags`).
 - Every port listens on loopback only. A port open on every interface fails, because the local network then reaches it without Access.
-- Foundry's `Config/options.json` has `"listenAddress": "127.0.0.1"`. Without it Foundry binds every interface.
+- Foundry listens on loopback alone. Foundry 13 has no listen-address option and binds every interface, so the tool starts it through `scripts/table/loopback.mjs`, a Node preload that rewrites its wildcard `listen()` to `127.0.0.1` (Issue#79). A Foundry started any other way fails this check.
 - With a tunnel: Foundry's `hostname` is the tunnel's, with `proxySSL: true` and `proxyPort: 443`.
 - With a tunnel: an anonymous request to the public hostname is sent to the Access login. Any other answer fails, and says whether the table is exposed or just unreachable.
 - The Ollama models the config lists are pulled, and the backend is built.

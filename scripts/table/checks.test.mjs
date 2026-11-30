@@ -24,23 +24,23 @@ describe('judgeBinding', () => {
 describe('judgeFoundryOptions', () => {
   const tunnel = { hostname: 'foundry.example.net' };
 
-  it('given loopback binding and matching proxy settings, when judged, then every finding passes', () => {
-    const options = { listenAddress: '127.0.0.1', hostname: 'foundry.example.net', proxySSL: true, proxyPort: 443 };
+  it('given matching proxy settings, when judged, then every finding passes', () => {
+    const options = { hostname: 'foundry.example.net', proxySSL: true, proxyPort: 443 };
     expect(judgeFoundryOptions(options, tunnel).every(f => f.level === 'pass')).toBe(true);
   });
 
-  it('given no listen address, when judged, then it fails, because Foundry then binds every interface', () => {
+  it('given any options, when judged, then nothing asks for listenAddress, which Foundry 13 does not read (Issue#79)', () => {
     const findings = judgeFoundryOptions({ listenAddress: null, hostname: 'foundry.example.net', proxySSL: true, proxyPort: 443 }, tunnel);
-    expect(findings).toContainEqual(expect.objectContaining({ level: 'fail', message: expect.stringMatching(/listenAddress/) }));
+    expect(findings.some(f => /listenAddress/.test(f.message))).toBe(false);
   });
 
   it('given a tunnel but Foundry not told it is behind TLS, when judged, then it fails', () => {
-    const findings = judgeFoundryOptions({ listenAddress: '127.0.0.1', hostname: null, proxySSL: false, proxyPort: null }, tunnel);
+    const findings = judgeFoundryOptions({ hostname: null, proxySSL: false, proxyPort: null }, tunnel);
     expect(findings.filter(f => f.level === 'fail')).toHaveLength(3);
   });
 
-  it('given no tunnel, when judged, then only the listen address is checked', () => {
-    expect(judgeFoundryOptions({ listenAddress: '127.0.0.1' }, null)).toEqual([expect.objectContaining({ level: 'pass' })]);
+  it('given no tunnel, when judged, then there is nothing to check', () => {
+    expect(judgeFoundryOptions({}, null)).toEqual([]);
   });
 });
 

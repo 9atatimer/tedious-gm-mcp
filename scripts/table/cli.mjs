@@ -299,8 +299,12 @@ async function startOne(component, config, stateDir) {
   });
   if (!spawned) return false;
   if (token) {
-    child.stdio[3].on('error', () => {}); // an early exit closes the pipe; the readiness check reports it
-    child.stdio[3].end(token);
+    const pipe = child.stdio[3];
+    pipe.on('error', () => {}); // an early exit closes the pipe; the readiness check reports it
+    // Close our end once the token is written: an open pipe keeps this
+    // process alive, and whatever then stops it takes cloudflared down too.
+    pipe.end(token, () => pipe.destroy());
+    pipe.unref?.();
   }
   child.unref();
   const identity = identityOf(child.pid) ?? { started: null };
@@ -404,7 +408,7 @@ async function main() {
   const args = parseArgs(process.argv.slice(2));
   const config = loadConfig(args.config);
   const stateDir = stateDirFor(config);
-  const all = planComponents(config, { stateDir });
+  const all = planComponents(config, { stateDir, loopbackModule: join(REPO_ROOT, 'scripts', 'table', 'loopback.mjs') });
   const missing = args.only.filter(n => !all.some(c => c.name === n));
   if (missing.length > 0) die(`not in ${args.config}: ${missing.join(', ')}`);
   const chosen = args.only.length > 0 ? all.filter(c => args.only.includes(c.name)) : all;

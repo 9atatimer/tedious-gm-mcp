@@ -35,18 +35,14 @@ export function judgeBinding(port, listeners) {
 }
 
 /**
- * Foundry's Config/options.json. Without `listenAddress` Foundry binds every
- * interface, so the LAN reaches it around Access. Behind a tunnel it must know
- * its public name and that TLS ends at the proxy, or it writes http URLs on an
- * https page and its sockets fail.
+ * Foundry's Config/options.json, behind a tunnel: it must know its public
+ * name and that TLS ends at the proxy, or it writes http URLs on an https
+ * page and its sockets fail. Foundry 13 has no listen-address option
+ * (Issue#79); where it listens is judged from its live listener, and the
+ * table tool binds it to loopback with scripts/table/loopback.mjs.
  */
 export function judgeFoundryOptions(options, tunnel) {
   const findings = [];
-  findings.push(
-    options.listenAddress === '127.0.0.1'
-      ? pass('listenAddress: 127.0.0.1')
-      : fail(`listenAddress: ${options.listenAddress ?? 'unset'}; set "listenAddress": "127.0.0.1" in options.json, or the network reaches Foundry around Access`)
-  );
   if (tunnel) {
     findings.push(
       options.hostname === tunnel.hostname
