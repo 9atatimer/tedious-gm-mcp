@@ -248,23 +248,28 @@ work around it in the running game until the release is installed.
 The local game is driven from the Brave that tds-utils `cdp` runs on this
 repo's profile, `.cdp/brave/profile` in the shared clone, with DevTools on
 `127.0.0.1:9322` (the cdp-browser skill). Start it with `cdp up brave`
-from the shared clone. The GM opens `http://localhost:30001`, the one
-origin the bridge accepts; `foundry.isleofmist.net` is the players' URL.
-The GM user and the development password are in `.env`
-(`FOUNDRY_LOCAL_GM_USER`, `FOUNDRY_LOCAL_GM_PASSWORD`).
+from the shared clone: `cdp` keeps the profile in the repo it runs in, so
+from a worktree it opens a new, logged-out profile. The GM opens
+`http://localhost:30001`; `foundry.isleofmist.net` is the players' URL.
+A backend the table tool starts allows both origins
+(`scripts/table/config.mjs`); one started by hand allows what its
+`FOUNDRY_ALLOWED_ORIGINS` names. The GM signs in as the user `.env` names
+in `FOUNDRY_LOCAL_GM_USER`; where its password belongs is Issue#107.
 
 The Forge game, `https://forge-vtt.com/game/tds-mainland`, is driven from
 the debug Chrome profile `~/.cache/chrome-devtools-mcp/chrome-profile`
-through the `chrome-devtools` MCP, until the subscription ends (task-053).
+through the `chrome-devtools` MCP, until task-053 makes `mainland`
+self-contained and the subscription is dropped.
 
 - Never quit, restart, or attach to the human's everyday Google Chrome
   (`chrome-attached`, `claude-in-chrome`, `osascript quit`). It holds
   their personal session and is not this project's browser.
 - To confirm which browser holds the port:
   `lsof -nP -iTCP:9322 -sTCP:LISTEN`, then that pid's `--user-data-dir`
-  must be the profile above.
-- A tab left open across a Foundry restart is dead: `game.users` is
-  undefined there, and the page may show "Critical Failure!". Close it
+  must be `<shared clone>/.cdp/brave/profile`.
+- A tab left open across a Foundry restart is dead (seen 2026-11-29:
+  `game.users` was undefined there, and another tab showed "Critical
+  Failure!"). Close it
   and sign in again from `/join`, so that only one GM client is bridged.
 - "Restart the browser so I can sign in" means: open the GM browser at
   the game URL, then wait for the human to sign in before running the
