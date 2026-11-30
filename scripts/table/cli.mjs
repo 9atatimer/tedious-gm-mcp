@@ -18,14 +18,14 @@
  */
 
 import { execFileSync, spawn } from 'node:child_process';
-import { chmodSync, closeSync, existsSync, mkdirSync, openSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { chmodSync, closeSync, existsSync, fchmodSync, lstatSync, mkdirSync, openSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { judgeBinding, judgeFoundryOptions, judgeLegacyCredentials, judgeModels, judgePublicEndpoint } from './checks.mjs';
 import { KEYCHAIN_REF, parseConfig } from './config.mjs';
-import { planComponents, START_ORDER, STOP_ORDER } from './plan.mjs';
+import { childEnv, planComponents, START_ORDER, STOP_ORDER } from './plan.mjs';
 
 // Constants
 
@@ -68,9 +68,13 @@ function parseArgs(argv) {
   return args;
 }
 
+/** table.yaml decides what runs, so it is treated as code: yours, not a link, and writable by you alone. */
 function loadConfig(path) {
   if (!existsSync(path)) die(`no config at ${path}; copy table.example.yaml to table.yaml and fill it in`);
-  if ((statSync(path).mode & 0o022) !== 0) die(`${path} is writable by others; chmod go-w it first`);
+  const st = lstatSync(path);
+  if (st.isSymbolicLink()) die(`${path} is a symlink; use the file itself`);
+  if (st.uid !== process.getuid()) die(`${path} is not owned by you`);
+  if ((st.mode & 0o022) !== 0) die(`${path} is writable by others; chmod go-w it first`);
   const parsed = parseConfig(readFileSync(path, 'utf8'), { home: homedir() });
   if (!parsed.ok) die(`${path} is refused:\n  ${parsed.problems.join('\n  ')}`);
   return parsed.config;
@@ -79,6 +83,8 @@ function loadConfig(path) {
 function stateDirFor(config) {
   const dir = config.stateDir ?? join(process.env.XDG_STATE_HOME || join(homedir(), '.local', 'state'), 'tedious-gm-mcp', 'table');
   mkdirSync(dir, { recursive: true, mode: 0o700 });
+  const st = lstatSync(dir);
+  if (st.isSymbolicLink() || st.uid !== process.getuid()) die(`state dir ${dir} must be a directory you own, not a link`);
   chmodSync(dir, 0o700);
   return dir;
 }
@@ -98,21 +104,32 @@ function listeners(port) {
   }
 }
 
-function commandOf(pid) {
+/**
+ * When a process started, or null when it is gone. A pid's start time is its
+ * identity: an exec keeps it (python3 and node shims exec the real binary,
+ * so the command line changes), and a pid the system hands to a new process
+ * gets a new one.
+ */
+function identityOf(pid) {
   try {
-    return execFileSync('ps', ['-o', 'command=', '-p', String(pid)], { encoding: 'utf8' }).trim();
+    const started = execFileSync('ps', ['-o', 'lstart=', '-p', String(pid)], { encoding: 'utf8' }).trim();
+    return started ? { started } : null;
   } catch {
     return null;
   }
 }
 
-/** The pid this tool started for a component, if that process still runs the same program. */
+/**
+ * The pid this tool started for a component, only if that pid is still the
+ * same process, by its start time. A pid the system has since handed to
+ * something else is never signalled.
+ */
 function managedPid(stateDir, component) {
   const file = join(stateDir, `${component.name}.pid`);
   if (!existsSync(file)) return null;
-  const { pid, program } = JSON.parse(readFileSync(file, 'utf8'));
-  const command = commandOf(pid);
-  if (command && command.includes(program)) return pid;
+  const recorded = JSON.parse(readFileSync(file, 'utf8'));
+  const now = identityOf(recorded.pid);
+  if (now && recorded.started && now.started === recorded.started) return recorded.pid;
   rmSync(file, { force: true });
   return null;
 }
@@ -123,16 +140,6 @@ function runningState(stateDir, component) {
   if (pid) return { managed: true, pid };
   const pids = component.ports.flatMap(p => listeners(p).pids);
   return pids.length > 0 ? { managed: false, pid: pids[0] } : null;
-}
-
-/**
- * What identifies this component's process in `ps`, so a pid reused by
- * another program is never taken for it: the program path, or for the
- * tunnel the config file in this tool's state dir.
- */
-function programMarker(component) {
-  const { argv } = component.command;
-  return component.name === 'tunnel' ? argv[argv.indexOf('--config') + 1] : (argv[1] ?? argv[0]);
 }
 
 /** A secret by reference: 1Password (op://) or the login Keychain (keychain://). */
@@ -151,9 +158,10 @@ function readSecret(ref) {
 
 /**
  * seed: copy the tunnel token from 1Password into the login Keychain.
- * A human runs it in a terminal, never an agent or a service account: the
- * token's vault grants no service account. The token goes to `security -i`
- * on stdin, so it is never on a command line, and it is never printed.
+ * A human runs it in a terminal, never an agent or a service account. The
+ * token goes to `security -i` on stdin, so it is never on a command line,
+ * and it is never printed. The item trusts no application (`-T ""`): every
+ * read, by this tool or anything else running as you, asks you first.
  */
 function seed(config) {
   const tunnel = config.tunnel;
@@ -164,7 +172,7 @@ function seed(config) {
   const token = opRead(tunnel.seedFrom);
   if (!/^[A-Za-z0-9+/=_-]+$/.test(token)) die('the item does not hold a tunnel token');
   execFileSync('security', ['-i'], {
-    input: `add-generic-password -U -s ${keychain[1]} -a ${keychain[2]} -T /usr/bin/security -w "${token}"\n`,
+    input: `add-generic-password -U -s ${keychain[1]} -a ${keychain[2]} -T "" -w "${token}"\n`,
     stdio: ['pipe', 'ignore', 'pipe'],
   });
   execFileSync('security', ['find-generic-password', '-s', keychain[1], '-a', keychain[2]], { stdio: 'ignore' });
@@ -175,7 +183,8 @@ function opRead(ref) {
   try {
     return execFileSync('op', ['read', '--no-newline', ref], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
   } catch (error) {
-    throw new Error(`op read failed for a reference of ${ref.split('/').slice(0, 3).join('/')}/...: ${String(error.stderr || error.message).trim()}`);
+    // op's own message echoes the reference; say only that it failed.
+    throw new Error(`op read failed (exit ${error.status ?? 'unknown'}); is 1Password unlocked and the item there?`);
   }
 }
 
@@ -219,23 +228,50 @@ function foundryOptions(config) {
 
 // Verbs
 
+/**
+ * Every reason the tunnel must not stand in front of Foundry right now:
+ * Foundry not running, listening beyond loopback, or not set for the proxy.
+ * The bind is read from the live listener, not only from options.json.
+ */
+function tunnelRefusals(config) {
+  const refusals = [];
+  const bound = judgeBinding(config.foundry.port, listeners(config.foundry.port).addresses);
+  if (bound.level !== 'pass') refusals.push(bound);
+  const options = foundryOptions(config);
+  if (!options) refusals.push({ level: 'fail', message: 'no Foundry options.json' });
+  else refusals.push(...judgeFoundryOptions(options, config.tunnel).filter(f => f.level === 'fail'));
+  return refusals;
+}
+
+/** A tunnel that is up must have Access in front of it; a managed one that does not is stopped. */
+async function guardRunningTunnel(component, stateDir, config, state) {
+  const finding = await publicEndpoint(config.tunnel);
+  if (finding.level === 'pass') return report('tunnel', finding).level === 'pass';
+  if (state.managed) {
+    stopOne(component, stateDir);
+    report('tunnel', { level: 'fail', message: `stopped at once: ${finding.message}` });
+  } else {
+    report('tunnel', { level: 'fail', message: `${finding.message}; it was not started by this tool, so stop it yourself` });
+  }
+  return false;
+}
+
 async function startOne(component, config, stateDir) {
   const state = runningState(stateDir, component);
   if (state) {
     say(`  ok   ${component.name}: already running (pid ${state.pid}${state.managed ? '' : ', not started by this tool'})`);
-    return true;
+    return component.name === 'tunnel' ? guardRunningTunnel(component, stateDir, config, state) : true;
   }
   if (!component.command) {
     report(component.name, { level: 'fail', message: 'not running, and the config does not let this tool start it' });
     return false;
   }
   if (component.name === 'tunnel') {
-    // Fail closed: the tunnel opens only in front of a Foundry that is bound
-    // to loopback and knows it sits behind TLS.
-    const options = foundryOptions(config);
-    const problems = options ? judgeFoundryOptions(options, config.tunnel).filter(f => f.level === 'fail') : [{ message: 'no Foundry options.json' }];
-    if (problems.length > 0) {
-      problems.forEach(p => report('tunnel', { level: 'fail', message: `refused to open: ${p.message}` }));
+    // Fail closed: the tunnel opens only in front of a running Foundry that
+    // listens on loopback alone and knows it sits behind TLS.
+    const refusals = tunnelRefusals(config);
+    if (refusals.length > 0) {
+      refusals.forEach(r => report('tunnel', { level: 'fail', message: `refused to open: ${r.message}` }));
       return false;
     }
     writeFileSync(join(stateDir, 'cloudflared.yml'), 'no-autoupdate: true\n', { mode: 0o600 });
@@ -246,20 +282,41 @@ async function startOne(component, config, stateDir) {
   const token = tokenRef ? readSecret(tokenRef) : null;
   const logPath = join(stateDir, `${component.name}.log`);
   const log = openSync(logPath, 'a', 0o600);
+  fchmodSync(log, 0o600);
   const child = spawn(argv[0], argv.slice(1), {
     cwd: component.name === 'backend' ? config.backend.checkout : REPO_ROOT,
-    env: { ...process.env, ...env, ...resolved },
+    env: childEnv(process.env, { ...env, ...resolved }),
     stdio: token ? ['ignore', log, log, 'pipe'] : ['ignore', log, log],
     detached: true,
   });
   closeSync(log);
-  if (token) child.stdio[3].end(token);
+  const spawned = await new Promise(done => {
+    child.once('spawn', () => done(true));
+    child.once('error', error => {
+      report(component.name, { level: 'fail', message: `could not start ${argv[0]}: ${error.code ?? error.message}` });
+      done(false);
+    });
+  });
+  if (!spawned) return false;
+  if (token) {
+    child.stdio[3].on('error', () => {}); // an early exit closes the pipe; the readiness check reports it
+    child.stdio[3].end(token);
+  }
   child.unref();
-  writeFileSync(join(stateDir, `${component.name}.pid`), JSON.stringify({ pid: child.pid, program: programMarker(component) }), { mode: 0o600 });
+  const identity = identityOf(child.pid) ?? { started: null };
+  try {
+    // 'wx': a second start racing this one fails here instead of orphaning a process.
+    writeFileSync(join(stateDir, `${component.name}.pid`), JSON.stringify({ pid: child.pid, ...identity }), { mode: 0o600, flag: 'wx' });
+  } catch {
+    process.kill(-child.pid, 'SIGTERM');
+    report(component.name, { level: 'fail', message: 'another start of this component is under way' });
+    return false;
+  }
   say(`  ...  ${component.name}: started (pid ${child.pid}), log ${logPath}`);
 
   const ready = await waitUntilReady(component, config);
-  if (ready.exposed) {
+  if (component.name === 'tunnel' && ready.level !== 'pass') {
+    // Anything short of proof that Access stands in front closes the tunnel.
     stopOne(component, stateDir);
     report('tunnel', { level: 'fail', message: `stopped at once: ${ready.message}` });
     return false;
@@ -271,10 +328,12 @@ function stopOne(component, stateDir) {
   const state = runningState(stateDir, component);
   if (!state) return say(`  ok   ${component.name}: not running`);
   if (!state.managed) return say(`  WARN ${component.name}: running (pid ${state.pid}) but not started by this tool; left alone`);
-  process.kill(state.pid, 'SIGTERM');
+  // The child was started detached, so its pid is its process group: signal
+  // the group, so the workers it started go too.
+  process.kill(-state.pid, 'SIGTERM');
   const deadline = Date.now() + STOP_TIMEOUT_MS;
-  while (Date.now() < deadline && commandOf(state.pid)) execFileSync('sleep', ['0.5']);
-  if (commandOf(state.pid)) process.kill(state.pid, 'SIGKILL');
+  while (Date.now() < deadline && identityOf(state.pid)) execFileSync('sleep', ['0.5']);
+  if (identityOf(state.pid)) process.kill(-state.pid, 'SIGKILL');
   rmSync(join(stateDir, `${component.name}.pid`), { force: true });
   say(`  ok   ${component.name}: stopped (pid ${state.pid})`);
 }

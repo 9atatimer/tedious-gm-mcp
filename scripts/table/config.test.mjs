@@ -111,6 +111,27 @@ describe('parseConfig', () => {
     expect(problemsOf(text)).toEqual([expect.stringMatching(/tunnel\.token: a secret must be an op:\/\/ or keychain:\/\/<service>\/<account> reference/)]);
   });
 
+  it('given a keychain reference with shell or flag characters, when parsed, then it is refused', () => {
+    for (const ref of ['keychain://svc";rm/acct', 'keychain://-U/acct', 'keychain://svc/a\\cct']) {
+      const text = `${MINIMAL}tunnel:\n  hostname: foundry.example.net\n  token: '${ref}'\n  access_team_domain: team.cloudflareaccess.com\n`;
+      expect(problemsOf(text)).toEqual([expect.stringMatching(/tunnel\.token/)]);
+    }
+  });
+
+  it('given a backend env that would change how Node or the loader runs, when parsed, then it is refused', () => {
+    const text = `${MINIMAL}  env:\n    NODE_OPTIONS: --require /tmp/x.js\n    PATH: /tmp\n    DYLD_INSERT_LIBRARIES: /tmp/x.dylib\n`;
+    expect(problemsOf(text)).toEqual([
+      expect.stringMatching(/NODE_OPTIONS: refused/),
+      expect.stringMatching(/PATH: refused/),
+      expect.stringMatching(/DYLD_INSERT_LIBRARIES: refused/),
+    ]);
+  });
+
+  it('given a wildcard allowed origin, when parsed, then it is refused', () => {
+    const text = `${MINIMAL}  env:\n    FOUNDRY_ALLOWED_ORIGINS: "*"\n`;
+    expect(problemsOf(text)).toEqual([expect.stringMatching(/FOUNDRY_ALLOWED_ORIGINS: each origin must be/)]);
+  });
+
   it('given allowed origins set by hand, when parsed, then they are kept as written', () => {
     const text = `${MINIMAL}  env:\n    FOUNDRY_ALLOWED_ORIGINS: http://localhost:30001\n`;
     expect(parseConfig(text, { home: HOME }).config.backend.env.FOUNDRY_ALLOWED_ORIGINS).toBe('http://localhost:30001');

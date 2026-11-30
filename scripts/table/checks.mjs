@@ -9,7 +9,7 @@
 
 // Constants
 
-const LOOPBACK_ADDRESSES = new Set(['127.0.0.1', '[::1]', 'localhost']);
+const LOOPBACK_ADDRESSES = new Set(['127.0.0.1', '[::1]', '[::ffff:127.0.0.1]', 'localhost']);
 // A cloudflared locally-managed tunnel credential: <tunnel uuid>.json.
 const TUNNEL_CREDENTIAL = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.json$/;
 
@@ -59,28 +59,33 @@ export function judgeFoundryOptions(options, tunnel) {
   return findings;
 }
 
+/** Whether a Location is the Access login: https, the team's host, its login path. */
+function isAccessLogin(location, accessTeamDomain) {
+  try {
+    const url = new URL(location);
+    return url.protocol === 'https:' && url.hostname === accessTeamDomain && url.pathname.startsWith('/cdn-cgi/access/');
+  } catch {
+    return false;
+  }
+}
+
 /**
- * An anonymous request to the public hostname. The only acceptable answer is a
- * redirect to the Access login: anything else that answers means the table is
- * on the internet without Access in front of it (`exposed`).
+ * An anonymous request to the public hostname. Access answers at the edge
+ * before any origin is asked, so with Access in front the answer is always a
+ * redirect to its login, whether or not the tunnel is up. Any other answer --
+ * a page, a 403, a 5xx -- means Access is not in front (`exposed`). Only no
+ * answer at all says nothing either way.
  */
 export function judgePublicEndpoint(answer, accessTeamDomain) {
   if (answer.error) return { ...fail(`public endpoint: no answer (${answer.error})`), exposed: false };
   const { status, location } = answer;
-  if (status >= 300 && status < 400 && location) {
-    let host = null;
-    try {
-      host = new URL(location).hostname;
-    } catch {
-      host = null;
-    }
-    if (host === accessTeamDomain) return { ...pass(`public endpoint: Access stands in front (${status} to the login)`), exposed: false };
-    return { ...fail(`public endpoint: redirects to ${location}, not the Access login`), exposed: true };
+  if (status >= 300 && status < 400 && location && isAccessLogin(location, accessTeamDomain)) {
+    return { ...pass(`public endpoint: Access stands in front (${status} to the login)`), exposed: false };
   }
-  if (status === 530 || status === 502 || status === 503 || status === 504) {
-    return { ...fail(`public endpoint: ${status}; the edge cannot reach the tunnel`), exposed: false };
+  if (status >= 300 && status < 400) {
+    return { ...fail(`public endpoint: redirects to ${location ?? 'nowhere'}, not the Access login`), exposed: true };
   }
-  return { ...fail(`public endpoint: answered ${status} without Access in front of it`), exposed: true };
+  return { ...fail(`public endpoint: answered ${status}; Access is not in front of it`), exposed: true };
 }
 
 /**

@@ -50,7 +50,7 @@ tunnel:                                # optional: players reach Foundry through
   # you run yourself in a terminal; start then reads it with no 1Password
   # prompt. An op:// reference works too, and is read at every start.
   token: keychain://table.foundry-tunnel/foundry-tunnel
-  seed_from: op://<connector-vault>/<item>/password
+  seed_from: op://<vault>/<item>/password
   access_team_domain: <team>.cloudflareaccess.com
   # protocol: http2                    # http2 over IPv4 is the reliable default
   # edge_ip_version: 4

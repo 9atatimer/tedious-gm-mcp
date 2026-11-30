@@ -16,6 +16,20 @@ export const STOP_ORDER = [...START_ORDER].reverse();
 const DEFAULT_CONTROL_PORT = 31414;
 const DEFAULT_BRIDGE_PORT = 31415;
 
+/**
+ * The only variables a child inherits from whoever runs the tool. Everything
+ * else -- a FOUNDRY_REMOTE_MODE or control host the config check never saw,
+ * a 1Password service-account token, a TUNNEL_TOKEN, NODE_OPTIONS, cloud
+ * credentials -- stays behind.
+ */
+const INHERITED_ENV = ['PATH', 'HOME', 'USER', 'LOGNAME', 'SHELL', 'LANG', 'LC_ALL', 'LC_CTYPE', 'TMPDIR', 'TERM'];
+
+/** A child's environment: the inherited basics, then the config's values. */
+export function childEnv(parentEnv, env) {
+  const base = Object.fromEntries(INHERITED_ENV.filter(k => parentEnv[k] !== undefined).map(k => [k, parentEnv[k]]));
+  return { ...base, ...env };
+}
+
 // Helpers
 
 function ollamaPort(url) {

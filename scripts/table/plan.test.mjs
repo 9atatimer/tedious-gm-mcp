@@ -1,6 +1,29 @@
 import { describe, expect, it } from 'vitest';
 import { parseConfig } from './config.mjs';
-import { planComponents, STOP_ORDER } from './plan.mjs';
+import { childEnv, planComponents, STOP_ORDER } from './plan.mjs';
+
+describe('childEnv', () => {
+  const parent = {
+    PATH: '/usr/bin',
+    HOME: '/home/gm',
+    LANG: 'en_US.UTF-8',
+    TMPDIR: '/tmp/x',
+    FOUNDRY_REMOTE_MODE: 'true',
+    FOUNDRY_MCP_CONTROL_HOST: '0.0.0.0',
+    OP_SERVICE_ACCOUNT_TOKEN: 'ops_secret',
+    TUNNEL_TOKEN: 'tok',
+    NODE_OPTIONS: '--require /tmp/x.js',
+    AWS_SECRET_ACCESS_KEY: 'aws',
+  };
+
+  it('given a parent environment, when a child env is built, then only the basics pass through', () => {
+    expect(childEnv(parent, {})).toEqual({ PATH: '/usr/bin', HOME: '/home/gm', LANG: 'en_US.UTF-8', TMPDIR: '/tmp/x' });
+  });
+
+  it('given config values, when a child env is built, then they are added and win over the basics', () => {
+    expect(childEnv(parent, { LOG_LEVEL: 'info', HOME: '/other' })).toMatchObject({ LOG_LEVEL: 'info', HOME: '/other', PATH: '/usr/bin' });
+  });
+});
 
 const TEXT = `
 foundry:

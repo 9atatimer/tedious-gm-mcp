@@ -12,6 +12,10 @@ describe('judgeBinding', () => {
     expect(finding.message).toMatch(/\*:30001/);
   });
 
+  it('given an IPv4-mapped loopback listener, when judged, then it passes', () => {
+    expect(judgeBinding(30001, ['[::ffff:127.0.0.1]:30001']).level).toBe('pass');
+  });
+
   it('given nothing listening, when judged, then it says the port is not listening', () => {
     expect(judgeBinding(30001, [])).toMatchObject({ level: 'fail', message: expect.stringMatching(/nothing listens/) });
   });
@@ -63,8 +67,20 @@ describe('judgePublicEndpoint', () => {
     expect(finding).toMatchObject({ level: 'fail', exposed: true });
   });
 
-  it('given the edge cannot reach the tunnel, when judged, then it fails as down, not exposed', () => {
-    expect(judgePublicEndpoint({ status: 530, location: null }, team)).toMatchObject({ level: 'fail', exposed: false });
+  it('given a 5xx to an anonymous request, when judged, then it fails as exposed, because Access answers before the origin', () => {
+    expect(judgePublicEndpoint({ status: 530, location: null }, team)).toMatchObject({ level: 'fail', exposed: true });
+  });
+
+  it('given a 403 to an anonymous request, when judged, then it fails as exposed', () => {
+    expect(judgePublicEndpoint({ status: 403, location: null }, team)).toMatchObject({ level: 'fail', exposed: true });
+  });
+
+  it('given a plain-http redirect to the team domain, when judged, then it fails as exposed', () => {
+    expect(judgePublicEndpoint({ status: 302, location: `http://${team}/cdn-cgi/access/login/x` }, team)).toMatchObject({ level: 'fail', exposed: true });
+  });
+
+  it('given a redirect to the team domain outside the Access login path, when judged, then it fails as exposed', () => {
+    expect(judgePublicEndpoint({ status: 302, location: `https://${team}/elsewhere` }, team)).toMatchObject({ level: 'fail', exposed: true });
   });
 
   it('given no answer at all, when judged, then it fails as unreachable', () => {

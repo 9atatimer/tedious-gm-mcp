@@ -19,8 +19,13 @@ import { parse } from 'yaml';
 const SECRET_KEY = /(KEY|TOKEN|SECRET|PASSWORD|CREDENTIAL)/i;
 const OP_REF = /^op:\/\/[^/\s]+\/[^/\s]+\/\S+$/;
 // A login Keychain item, by service and account: keychain://<service>/<account>.
-export const KEYCHAIN_REF = /^keychain:\/\/([^/\s]+)\/([^/\s]+)$/;
+// Plain names only: both go onto a `security -i` command line.
+export const KEYCHAIN_REF = /^keychain:\/\/([A-Za-z0-9._][A-Za-z0-9._-]*)\/([A-Za-z0-9._][A-Za-z0-9._-]*)$/;
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '::1', '[::1]']);
+// Variables that change how Node, the loader or the shell runs a child:
+// never settable from table.yaml.
+const REFUSED_ENV = /^(NODE_OPTIONS|NODE_PATH|PATH|DYLD_.*|LD_.*)$/;
+const ORIGIN = /^https?:\/\/[A-Za-z0-9.-]+(:\d+)?$/;
 
 const SECTIONS = {
   root: ['foundry', 'backend', 'comfyui', 'ollama', 'tunnel', 'state_dir'],
@@ -118,9 +123,13 @@ function readBackendEnv(raw, problems) {
       continue;
     }
     const text = String(value);
-    if (OP_REF.test(text)) secretEnv[key] = text;
+    if (REFUSED_ENV.test(key)) problems.push(`backend.env.${key}: refused; it changes how Node or the loader runs the backend`);
+    else if (OP_REF.test(text)) secretEnv[key] = text;
     else if (SECRET_KEY.test(key)) problems.push(`backend.env.${key}: a secret must be an op:// reference`);
     else env[key] = text;
+  }
+  if (env.FOUNDRY_ALLOWED_ORIGINS !== undefined && !env.FOUNDRY_ALLOWED_ORIGINS.split(',').every(o => ORIGIN.test(o.trim()))) {
+    problems.push('backend.env.FOUNDRY_ALLOWED_ORIGINS: each origin must be http(s)://host[:port], never a wildcard');
   }
   if (String(env.FOUNDRY_REMOTE_MODE ?? '').toLowerCase() === 'true') {
     problems.push('backend.env.FOUNDRY_REMOTE_MODE: refused; it binds the bridge to every interface');

@@ -40,12 +40,14 @@ Name components to act on only those: `npm run table -- restart backend`.
 
 ## Security decisions
 
-- **The tunnel fails closed.** `start` opens it only if Foundry is bound to loopback and set up for the proxy. Once it is up, `start` makes the anonymous request. If anything but the Access login answers, it stops the tunnel at once.
+- **The tunnel fails closed.** `start` opens it only if Foundry is running, its live listener is on loopback alone, and its options set it up for the proxy. Once the tunnel is up, `start` makes an anonymous request. Access answers at the edge before any origin, so with Access in front the answer is always a redirect to its login. Any other answer, or none in time, stops the tunnel at once. A tunnel already running is checked the same way.
 - **Secrets never touch argv, a file or a log.** The tunnel token reaches `cloudflared` on a file descriptor (`--token-file /dev/fd/3`). Backend secrets reach it in its environment, read with `op read` at start.
-- **The tunnel token's runtime copy is in the login Keychain** (`keychain://<service>/<account>`), as the fleet's tunnel policy asks. Its durable copy is in a 1Password connector vault that grants no service account. `seed` copies it across. It refuses to run without a terminal or under a 1Password service account, and passes the token to `security -i` on stdin.
+- **The tunnel token's runtime copy is in the login Keychain** (`keychain://<service>/<account>`), as the fleet's tunnel policy asks. Its durable copy is in 1Password. `seed` copies it across. It refuses to run without a terminal or under a 1Password service account, and passes the token to `security -i` on stdin. The Keychain item trusts no application, so every read -- each `start tunnel` included -- asks you to allow it.
 - **cloudflared runs a remotely managed tunnel.** Its ingress is in the infrastructure repository, reviewed, not in a file on this machine. The tool gives `cloudflared` an empty `--config` in its state dir, so it never falls back to `~/.cloudflared/config.yml`.
-- **The backend stays local.** The config refuses `FOUNDRY_REMOTE_MODE=true` and a non-loopback `FOUNDRY_MCP_CONTROL_HOST`. `FOUNDRY_ALLOWED_ORIGINS` is always set, so the backend never trusts the first origin it sees.
-- **Nothing is installed globally.** Logs and pid files go to `$XDG_STATE_HOME/tedious-gm-mcp/table` (`~/.local/state/...`), mode 700. `table.yaml` is refused if others can write it.
+- **The backend stays local.** The config refuses `FOUNDRY_REMOTE_MODE=true`, a non-loopback `FOUNDRY_MCP_CONTROL_HOST`, a wildcard origin, and `NODE_OPTIONS`, `PATH`, `DYLD_*` and `LD_*`. `FOUNDRY_ALLOWED_ORIGINS` is always set, so the backend never trusts the first origin it sees.
+- **Children inherit almost nothing.** A child gets only `PATH`, `HOME`, `USER`, `LOGNAME`, `SHELL`, the locale, `TMPDIR` and `TERM` from whoever runs the tool, then the config's values. A `FOUNDRY_*` setting, a 1Password service-account token, a `TUNNEL_TOKEN` or `NODE_OPTIONS` in your shell never reaches them.
+- **Stop signals only what this tool started.** A pid file records the process's start time; a pid since reused by another process is never signalled. Stop signals the whole process group, so a component's workers go with it.
+- **Nothing is installed globally.** Logs and pid files go to `$XDG_STATE_HOME/tedious-gm-mcp/table` (`~/.local/state/...`), mode 700, files 600. `table.yaml` must be a file you own, not a link, and not writable by others.
 
 ## Gotchas
 
