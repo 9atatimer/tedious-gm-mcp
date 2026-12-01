@@ -142,6 +142,8 @@ not.
 
 Triage 2026-11-29: kept as wip, no new evidence.
 
+Triage 2026-11-30: kept as wip. New evidence from play: two maps from the default engine carried a game well, but the owner judged them "very AI": clear walls, unreadable contents. A player took a bunk for a chest. The owner's direction is a structure layer plus props as placed objects (Issue#89), which changes what "the engine" has to do.
+
 ### 1. The two halves disagree about whether the connection is permanent
 
 about: wip
@@ -162,6 +164,8 @@ several restarts (task-004, second shape). So the transport choice is part of
 the lifecycle contract, not just the retry policy.
 
 Triage 2026-11-29: kept as wip, no new evidence.
+
+Triage 2026-11-30: kept as wip, no new evidence. The game-day backend was started by hand and stopped by hand.
 
 ### 2. Tools written this session were not built test-first, and it showed
 
@@ -187,6 +191,8 @@ is local discipline, not a guarantee.
 Triage 2026-11-28: kept as wip. CI now runs both packages' tests on every PR (PR#49), which closes the "local discipline" gap; the adversarial-harness question stays open, and the PR#51, PR#55 and PR#56 panels each found I/O and trust defects that the author's own tests missed.
 
 Triage 2026-11-29: kept as wip. More evidence for an adversarial pass: the table tool (PR#78), built test-first with 45 tests, drew 16 security findings from one fresh reviewer; the hook fix (PR#77) drew 6; the shell still has no tests (Issue#81). Whether an adversarial review becomes a standing requirement for tools that start processes or face the network is still open.
+
+Triage 2026-11-30: kept as wip. New evidence from NPC dialog's first player: 23 issues in one evening (Issue#83 to Issue#105), and the worst came from rules the tests encoded faithfully (a target beats a name; an escalation needs the secret's own words). Tests prove the design, not the design's fit to play.
 
 ### A live table is not a dev rig
 
@@ -217,3 +223,56 @@ tokens -- need a standing confirm-first rule in the skill, or whether
 per-default fixes like #3 are enough.
 
 Triage 2026-11-29: kept as wip. New evidence for the same mechanism, state not re-read before acting: the doctor's `listenAddress` advice was written from a key's presence in `options.json`, not from running it (#79; the settled rule is now in `AGENT.md`).
+
+Triage 2026-11-30: kept as wip. New evidence, same mechanism: the agent acted for the player instead of asking (Issue#90), placed tokens in the scene padding (Issue#83), and gave no setting before play (Issue#88). The settled parts are now in `AGENT.md`, Running a table as the GM agent. Still open: whether a confirm-first rule belongs in the foundry-mcp skill.
+
+### NPC dialog meets its first player
+
+about: wip
+
+Expected: NPC dialog, built test-first with a reply check, would carry a
+tavern conversation, and the failures would be the small model's. What
+happened, with one remote player on 2026-11-29: public talk, ambient lines,
+check unlocks, and the GM's silence, overrule, tell, unlock and takeback all
+worked. But a player spent most of 70 minutes stuck, and only the GM
+stepping in out of the dialog kept the scene alive. Why: the failures were
+mostly in the rules, not in the model.
+
+- A package's own vocabulary tripped its banned-word check (Issue#93), so
+  NPCs deflected questions that public facts answer.
+- Private lines never reached the player (Issue#94).
+- Out-of-character lines were answered (Issue#95).
+- NPCs did not know who was in the room (Issue#96).
+- Two of the worst faults are the frozen design's own rules: a target beats
+  a name (Issue#97), and an escalation needs the secret's words in the
+  player's line (Issue#99). Both need the owner's amendment.
+- Dossier motives leaked the secrets the fact rules guard (Issue#100).
+
+Unsettled: how much a larger model would change, given that most faults sit
+in the rules. Also unsettled: whether the dialog can reach "proven at a
+table" (the owner's bar for further work) without the design amendments.
+The session's transcript, export and backend log are in the campaign tree,
+at `campaigns/tavern-demo/sessions/2026-11-29-game-day/`.
+
+### The GM agent's own account of game day
+
+about: wip
+
+Expected: the agent would answer each player line as it came, frame
+scenes, and report faults accurately. What happened: the player waited
+unanswered until the owner asked whether the agent's async loop was
+working. The agent gave no setting before play. It resolved actions the
+player had not declared (the chest, the hatch). It explained three faults
+wrongly before it read the evidence. Its first fix for chat bubbles did
+not work. A call that hung on a ping posted a stale message an hour later.
+And it unlocked a fact (F06) without waiting for the owner's answer.
+
+Why: it acted on the first plausible mechanism and on its own reading of
+the scene, instead of on evidence and on the player's words. The settled
+rules are now in `AGENT.md`, Running a table as the GM agent.
+
+Unsettled: where the agent's authority ends at the table. The owner let
+the agent run the game, and the agent then made two story rulings alone:
+unlocking F06, and voicing Wren's confession. It is not yet decided which
+rulings an agent GM may make alone and which wait for the owner, or how it
+asks without stalling play.
