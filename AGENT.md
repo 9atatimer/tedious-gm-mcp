@@ -243,23 +243,37 @@ auto-activating) was committed and tested while the Forge game still ran
 When a fix lives in `packages/foundry-module`, say it is not live yet and
 work around it in the running game until the release is installed.
 
-## The GM browser: the debug Chrome, never the human's main Chrome
+## The GM browser: the repo's own, never the human's main Chrome
 
-The world is driven from a dedicated debug Chrome whose profile holds the
-Forge login: `~/.cache/chrome-devtools-mcp/chrome-profile`. Attach to it
-with the `chrome-devtools` MCP (`mcp__chrome-devtools__*`) -- calling
-`list_pages` or `new_page` launches it on that profile if it is not
-already running. The game URL is `https://forge-vtt.com/game/tds-mainland`.
+The local game is driven from the Brave that tds-utils `cdp` runs on this
+repo's profile, `.cdp/brave/profile` in the shared clone, with DevTools on
+`127.0.0.1:9322` (the cdp-browser skill). Start it with `cdp up brave`
+from the shared clone: `cdp` keeps the profile in the repo it runs in, so
+from a worktree it opens a new, logged-out profile. The GM opens
+`http://localhost:30001`; `foundry.isleofmist.net` is the players' URL.
+A backend the table tool starts allows both origins
+(`scripts/table/config.mjs`); one started by hand allows what its
+`FOUNDRY_ALLOWED_ORIGINS` names. The GM signs in as the user `.env` names
+in `FOUNDRY_LOCAL_GM_USER`; where its password belongs is Issue#107.
+
+The Forge game, `https://forge-vtt.com/game/tds-mainland`, is driven from
+the debug Chrome profile `~/.cache/chrome-devtools-mcp/chrome-profile`
+through the `chrome-devtools` MCP, until task-053 makes `mainland`
+self-contained and the subscription is dropped.
 
 - Never quit, restart, or attach to the human's everyday Google Chrome
   (`chrome-attached`, `claude-in-chrome`, `osascript quit`). It holds
   their personal session and is not this project's browser.
-- To confirm which browser is up:
-  `ps aux | grep Chrome | grep -oE 'user-data-dir=[^ ]+' | sort -u` must
-  show the profile above.
-- "Restart the browser so I can sign in" means: open the debug Chrome at
-  the game URL, then wait for the human to sign in and launch the world
-  before running the foundry-mcp preflight.
+- To confirm which browser holds the port:
+  `lsof -nP -iTCP:9322 -sTCP:LISTEN`, then that pid's `--user-data-dir`
+  must be `<shared clone>/.cdp/brave/profile`.
+- A tab left open across a Foundry restart is dead (seen 2026-11-29:
+  `game.users` was undefined there, and another tab showed "Critical
+  Failure!"). Close it
+  and sign in again from `/join`, so that only one GM client is bridged.
+- "Restart the browser so I can sign in" means: open the GM browser at
+  the game URL, then wait for the human to sign in before running the
+  foundry-mcp preflight.
 
 ## Tech radar
 
@@ -299,7 +313,11 @@ it, and the LAN could still reach Foundry around Access (#79).
 
 The rig's world `mainland` is the real campaign. Before a live test ends,
 delete exactly the chat messages and documents it created, and tell the
-human which.
+human which. When the owner asks to keep them instead, delete nothing:
+export the chat, the scenes and the backend log to
+`campaigns/<campaign>/sessions/<date>/` in the campaign tree (owner,
+2026-11-30). The permission classifier refuses a bulk chat deletion run by
+an agent. Write the deletion as a script and hand the owner one `!` line.
 
 Restore every world state a test changes, not only what it created:
 
@@ -317,7 +335,70 @@ Animated token moves can fail silently: `TokenDocument#update({x, y},
 stays put, for the GM as well as players. The cause is open in #68. An
 instant move (`animate: false`) applied for the GM, though a long one by a
 player stopped part way. Read the token's position after every move a test
-depends on.
+depends on, and read it a second later: a read straight after the awaited
+`update` can still return the old position.
+
+On 2026-11-29 one token refused every move, instant ones by the GM
+included: `update` returned `undefined`, with no hook, lock or region in the
+way. A fresh copy of the token (`toObject()` without `_movementHistory`)
+moved normally. A combat on another scene had limited that player's
+movement; after the combat was deleted, the player stayed blocked until the
+combat tracker was closed by hand. Evidence is on #68.
+
+## Running a table as the GM agent
+
+Learned driving the Crooked Antler with one remote player (2026-11-29). The
+open fixes are named; until they land, work as below.
+
+- **No player activity reaches the agent** (#86). Nothing tells the agent
+  that a player wrote or moved, so a player waits until a human prompts it.
+  Arm a watch before play: a background command that attaches to the GM tab
+  over CDP, registers `createChatMessage` and `updateToken` hooks that skip
+  the GM's own changes, and exits on the first event. Re-arm it after every
+  event from the id of the last player message read, and report messages
+  after that id first, so a message posted between two watches is not lost.
+  A token update with an unchanged position is a player picking the token
+  up; it is not a move.
+- **Read dialog outcomes in the backend log, not in the GM's notices.** The
+  notices are permanent toasts, newest first, and after a while new ones
+  stop appearing (#103). The log is `$TMPDIR/foundry-mcp-server/mcp-server.log`.
+  `Dialog line handled` gives `outcome`: `reply`, `deflection` (the reply
+  check replaced the model's reply) or `none` (nobody addressed, or the NPC
+  is silenced or taken back). `Dialog roll handled` gives `tiers` per fact;
+  `{}` means the roll did nothing.
+- **Private NPC lines never reach the player** (#94). They show only in the
+  GM's own chat log, marked "privately to <character>". Until #94 is fixed,
+  send each one to the player as a whisper from the NPC.
+- **A deflection on an ordinary question is a check fault first.** A
+  package's banned word matched inside ordinary words ("car" in "carved",
+  #93), and every NPC deflected questions its public facts answered. Test
+  the package's own facts against its out-of-setting list before play.
+- **Chat bubbles need `chatBubble: true`** in the options of
+  `ChatMessage.create` (#91). A message style alone draws nothing.
+- **Frame every scene before play** (#88): one read-aloud message with
+  where and when, the premise, how it relates to the last scene, the layout
+  with each place pinged (`canvas.ping`), and a hook. Players had no idea
+  what the setting was until they asked.
+- **The player acts; the GM describes** (#90). Answer a question and hand
+  back. Resolve an action only as far as the player declared it, and
+  confirm a hedged one ("I grab? the handle?") before resolving it.
+- **Read the evidence before you explain a fault.** On game day the agent
+  stated three causes from a plausible mechanism and withdrew each:
+  - chat sorting by the sender's clock (the order was correct);
+  - "the dialog drops whispered rolls" (the log showed them handled);
+  - "the prompt and the small model refuse" (it was #93).
+  Before you tell the owner or a player why something failed, read what
+  settles it: the backend log, the code path, the player's screen.
+- **Verify a live fix on the next real event before calling it done.** The
+  first chat-bubble fix set the message style. The second set the option
+  Foundry actually reads.
+- **A ruling on the game is the owner's.** Unlocking a fact, revealing a
+  secret or ending a scene changes the campaign's story. Propose it, and
+  act alone only when the owner has told you to run the table.
+- **When a player is stuck, say why in play.** Rolls that could do nothing
+  (an NPC with only secrets, a locked retry) gave no sign (#98), and the
+  player kept rolling. The GM breaking in with the reason, in the fiction or
+  out of character, got the scene moving each time.
 
 ## Language
 

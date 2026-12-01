@@ -102,6 +102,8 @@ main() {
     [[ "$(git -C "${repo}" symbolic-ref --short HEAD 2>/dev/null)" == "feature" ]] || fail "the hook detached the pushing repo's HEAD"
     [[ -z "$(git -C "${repo}" status --porcelain)" ]] || fail "the hook changed the pushing repo's index or work tree"
     [[ "$(git -C "${repo}" rev-parse --is-shallow-repository)" == "false" ]] || fail "the hook marked the pushing repo shallow"
+    # A git init under the worktree's GIT_DIR re-initialises the clone as bare (#106).
+    [[ "$(git --git-dir="${tmp}/clone/.git" config --bool core.bare)" == "false" ]] || fail "the hook made the pushing repo's clone bare"
     git -C "${repo}" cat-file -e "${pin}" 2>/dev/null && fail "the hook fetched the engine into the pushing repo"
     [[ "${pushed}" -eq 0 ]] || { cat "${tmp}/push.log" >&2; fail "the push through the hook failed"; }
     [[ -x "${tmp}/data/tedious-gm-mcp/adherence/${pin}/bin/adhere" ]] || fail "the engine was not installed in the data dir"
