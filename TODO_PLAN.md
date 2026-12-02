@@ -100,7 +100,7 @@ The GM assistant is not part of the VTT (owner, 2026-11-29; `AGENT.md`). The rec
 
 - **task-052** -- bring NPC dialog's code off the VTT (Issue#73): the scene package from a file, the Foundry binding, a module that relays Foundry ids. The cut-scene build sits on this adapter layer.
 - **Cut-scene planning** -- break `ARCHITECTURE.cut-scenes.md` into test-first tasks. The test-first build and a live run of all six Crooked Antler cut-scenes follow. The local `spike/cut-scene` branch is deleted once the build replaces it.
-- **task-045** -- rehearse the tavern end to end with real players. It is what proves NPC dialog. Now unblocked: a remote player (Jason, `thedarklorde`, Corin Darksword) reaches the rig through the tunnel. Until Issue#73 is fixed, a player's client receives the whole scene package; tell the tester. First run 2026-11-30 with Jason; its findings are Issue#83 to Issue#105, not yet triaged.
+- **task-045** -- rehearse the tavern end to end with real players. It is what proves NPC dialog. Now unblocked: a remote player (Jason, `thedarklorde`, Corin Darksword) reaches the rig through the tunnel. Until Issue#73 is fixed, a player's client receives the whole scene package; tell the tester. First run 2026-11-29 with Jason, recorded in the task; its findings are Issue#83 to Issue#105. A second run waits on Issue#93 to Issue#96 and on the owner's design amendments for Issue#97 and Issue#99.
 - **The shared account password** (Issue#107, security) -- every local account shares a weak password, now reachable through the tunnel. The owner decides before the next session with players.
 - **task-053** -- make `mainland` self-contained before the Forge subscription ends.
 - **The table tool's shell tests** (Issue#81) -- its fail-closed paths are proven only by hand.
@@ -238,15 +238,10 @@ worked. But a player spent most of 70 minutes stuck, and only the GM
 stepping in out of the dialog kept the scene alive. Why: the failures were
 mostly in the rules, not in the model.
 
-- A package's own vocabulary tripped its banned-word check (Issue#93), so
-  NPCs deflected questions that public facts answer.
-- Private lines never reached the player (Issue#94).
-- Out-of-character lines were answered (Issue#95).
-- NPCs did not know who was in the room (Issue#96).
-- Two of the worst faults are the frozen design's own rules: a target beats
-  a name (Issue#97), and an escalation needs the secret's words in the
-  player's line (Issue#99). Both need the owner's amendment.
-- Dossier motives leaked the secrets the fact rules guard (Issue#100).
+Of the failures, the worst were in the rules: some in the code, two in
+the frozen design itself (a target beats a name, Issue#97; an escalation
+needs the secret's words, Issue#99). The full list is in task-045's run
+record.
 
 Unsettled: how much a larger model would change, given that most faults sit
 in the rules. Also unsettled: whether the dialog can reach "proven at a
