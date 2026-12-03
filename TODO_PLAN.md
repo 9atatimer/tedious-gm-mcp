@@ -1,7 +1,6 @@
 # tedious-gm-mcp -- TODO Plan
 
-> **Status:** Active
-> **Updated:** 2026-11-29
+> **Updated:** 2026-12-02
 > **Design:** none yet -- no design record exists for the transport layer,
 > which is where all current work sits.
 
@@ -96,7 +95,6 @@ Dropping the Forge subscription waits for task-053.
 
 The project's idea is the AI GM concept (`docs/concepts/ai-gm/`). NPC dialog is on `main` (PR#56). Cut-scenes are designed (`docs/design/DESIGN.cut-scenes.md`, tracked by Issue#69), and a spike proved one runs in Foundry. The owner put cut-scenes first. NPC dialog gets no further work until it has proven itself at a table. In order:
 
-The GM assistant is not part of the VTT (owner, 2026-11-29; `AGENT.md`). The records were amended to say so, and the adherence gate now runs in CI and before every push.
 
 - **task-052** -- bring NPC dialog's code off the VTT (Issue#73): the scene package from a file, the Foundry binding, a module that relays Foundry ids. The cut-scene build sits on this adapter layer.
 - **Cut-scene planning** -- break `ARCHITECTURE.cut-scenes.md` into test-first tasks. The test-first build and a live run of all six Crooked Antler cut-scenes follow. The local `spike/cut-scene` branch is deleted once the build replaces it.
@@ -127,53 +125,19 @@ The GM assistant is not part of the VTT (owner, 2026-11-29; `AGENT.md`). The rec
 
 about: wip
 
-Six graphs were run on one prompt and seed (PR #15). The shipped default --
-D&D Battlemaps SDXL at 8 steps -- was the fastest (40 s) and rendered bare
-sand for a prompt full of objects. FLUX.1-schnell followed the prompt best
-(105 s); ControlNet held a supplied layout, which no prompt does; the SDXL
-battlemap LoRA looked best but drew a grid onto scenes that are created
-gridless.
+On one prompt and seed, the default (D&D Battlemaps SDXL, 8 steps) was the fastest but rendered bare sand for a prompt full of objects; FLUX.1-schnell followed the prompt best, ControlNet held a supplied layout, and the SDXL battlemap LoRA drew a grid onto gridless scenes. In play, the default's walls read well and its contents did not (#89). Unsettled: a `workflow` parameter, a different default, a layout-driven or layered path (#8, #89, task-023), and how much of the M1 Max timing generalises.
 
-Unsettled because the fix is a product decision, not a constant: a `workflow`
-parameter, a different default, a layout-driven path, or none of those
-(task-023, #8, #4). Also unsettled how much of this generalises off this
-machine -- every number is M1 Max / MPS, where Flux costs ~20 s per step
-against SDXL's ~2.5 s, and that ratio is what makes schnell usable and dev
-not.
-
-### 1. The two halves disagree about whether the connection is permanent
+### The two halves disagree about whether the connection is permanent
 
 about: wip
 
-The backend exits after the last wrapper disconnects, counting wrappers only
-and ignoring a still-bridged module. Since the legacy merge the module retries
-forever (backoff capped at 30 s), so the collision now costs a reconnect
-delay rather than a manual click.
+The backend exits after the last wrapper disconnects, counting wrappers only and ignoring a still-bridged module; the module retries forever, so the collision costs a reconnect delay. Over WebRTC the module also claims "connected" over a dead peer, while websocket mode reconnects unaided. Unsettled: neither side is authoritative about the connection's lifetime or transport, which wants a design record, not a constant.
 
-Still unsettled: the module retrying is one side of the contract, not a
-contract. The backend still exits under a bridged module, and nothing makes
-either side authoritative. That wants a design record, not a constant.
-Over WebRTC the module keeps claiming "connected" over a dead peer, while
-websocket mode reconnects unaided, so the transport is part of that
-contract too.
-
-### 2. Tools written this session were not built test-first, and it showed
+### A test-first author misses I/O edge cases an adversary finds
 
 about: wip
 
-`backup-assets.mjs` was smoke-tested on 40 URLs, looked fine, and was
-committed. An adversarial review then found six defects that silently corrupt
-files, five reproducible end to end. Law 5 exists for this and was not
-followed.
-
-Unsettled because "write tests next time" is not the right correction. The
-defects were all in I/O edge cases -- content encoding, partial responses,
-case-folding filesystems -- that a unit test by the same author would likely
-have missed too. What caught them was an adversarial pass with a local HTTP
-harness. CI now runs the tests, yet the table tool, built test-first,
-still drew 16 security findings from one fresh reviewer. Whether an
-adversarial pass becomes a standing requirement for tools that start
-processes or face the network is the open question.
+`backup-assets.mjs` passed a smoke test, then an adversarial review with a local HTTP harness found six defects that silently corrupt files (encoding, partial responses, case-folding filesystems). CI now runs the tests, yet the table tool, built test-first, still drew 16 security findings from one fresh reviewer. Unsettled: whether an adversarial pass becomes a standing requirement for tools that start processes or face the network.
 
 ### A live table is not a dev rig
 
