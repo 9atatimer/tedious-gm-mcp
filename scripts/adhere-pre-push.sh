@@ -2,7 +2,7 @@
 # adhere-pre-push.sh -- the adherence gate before a push leaves the laptop.
 #
 # Judges each pushed commit against its merge-base with origin/main using
-# the adherence engine pinned in .github/workflows/gate.yml (tools_ref),
+# the adherence engine .github/workflows/gate.yml names (tools_ref),
 # installed as CI installs it: analyzers from their locks, uv frozen. It
 # catches the rule-based findings before CI does. It is not CI's verdict:
 # the laptop stage binds no judge, so judged checks are coverage here, and
@@ -10,7 +10,7 @@
 # passes, as in CI. CI's adherence job, which `gate` needs, is the
 # required gate.
 #
-# The engine is fetched once per pin into the per-user data dir, never into
+# The engine is fetched once per commit into the per-user data dir, never into
 # this checkout, and is trusted only after a complete install.
 #
 # Called by .husky/pre-push with git's pre-push stdin.
@@ -48,11 +48,25 @@ repo_root() {
     git rev-parse --path-format=absolute --show-toplevel
 }
 
-pinned_sha() {
+engine_url() {
+    printf '%s\n' "${ADHERE_ENGINE_URL:-https://github.com/9atatimer/workflows.git}"
+}
+
+# The engine commit CI runs: tools_ref in gate.yml, either a commit or a
+# branch of the engine repository (`main`), resolved to the commit it
+# names now.
+engine_sha() {
     local root="$1"
-    local sha
-    sha="$(sed -n 's/^ *tools_ref: *\([0-9a-f]\{40\}\) *$/\1/p' "${root}/.github/workflows/gate.yml" | head -n 1)"
-    [[ -n "${sha}" ]] || fail "no tools_ref pin in .github/workflows/gate.yml"
+    local ref sha
+    ref="$(sed -n 's/^ *tools_ref: *\([^ ]*\) *$/\1/p' "${root}/.github/workflows/gate.yml" | sed -n 1p)"
+    [[ -n "${ref}" ]] || { fail "no tools_ref in .github/workflows/gate.yml"; return 1; }
+    if [[ "${ref}" =~ ^[0-9a-f]{40}$ ]]; then
+        printf '%s\n' "${ref}"
+        return 0
+    fi
+    sha="$(engine_git ls-remote "$(engine_url)" "refs/heads/${ref}" | cut -f1)" \
+        || { fail "cannot read branch ${ref} of the adherence engine"; return 1; }
+    [[ "${sha}" =~ ^[0-9a-f]{40}$ ]] || { fail "the adherence engine has no branch ${ref}"; return 1; }
     printf '%s\n' "${sha}"
 }
 
@@ -72,7 +86,7 @@ install_engine() {
     rm -rf "${tmp}"
     mkdir -p "${tmp}" || return 1
     engine_git -C "${tmp}" init -q || { rm -rf "${tmp}"; fail "cannot create ${tmp}"; return 1; }
-    engine_git -C "${tmp}" fetch -q --depth 1 "${ADHERE_ENGINE_URL:-https://github.com/9atatimer/workflows.git}" "${sha}" \
+    engine_git -C "${tmp}" fetch -q --depth 1 "$(engine_url)" "${sha}" \
         || { rm -rf "${tmp}"; fail "cannot fetch the adherence engine at ${sha}"; return 1; }
     engine_git -C "${tmp}" checkout -q FETCH_HEAD \
         || { rm -rf "${tmp}"; fail "cannot check out the adherence engine at ${sha}"; return 1; }
@@ -141,7 +155,7 @@ judge_push() {
 main() {
     local root sha engine
     root="$(repo_root)"
-    sha="$(pinned_sha "${root}")"
+    sha="$(engine_sha "${root}")"
     engine="$(ensure_engine "${sha}")"
     judge_push "${root}" "${engine}" \
         || fail "the adherence verdict is lowered or not run; fix the findings above"
