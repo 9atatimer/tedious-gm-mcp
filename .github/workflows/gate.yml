@@ -56,16 +56,16 @@ jobs:
         run: npm test
 
   # The architectural adherence gate (tds-utils adherence skill). The
-  # reusable workflow and tools_ref name one 9atatimer/workflows commit on
-  # main and move together, by PR. scripts/adhere-pre-push.sh reads the
-  # pin from tools_ref below, so the hook and CI run the same engine.
+  # reusable workflow and tools_ref both follow 9atatimer/workflows main,
+  # which moves only on a tds-utils release. scripts/adhere-pre-push.sh
+  # resolves tools_ref below, so the hook and CI run the same engine.
   adherence:
-    uses: 9atatimer/workflows/.github/workflows/adherence.yml@90431665ed6cbf238a6e0d1454caa4af76249625
+    uses: 9atatimer/workflows/.github/workflows/adherence.yml@main
     permissions:
       contents: read
       pull-requests: read
     with:
-      tools_ref: 90431665ed6cbf238a6e0d1454caa4af76249625
+      tools_ref: main
       base: ${{ ((github.event_name == 'push' && startsWith(github.ref, 'refs/heads/tedium/')) || (github.event_name == 'workflow_dispatch' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch))) && format('{0}^1', github.sha) || '' }}
       timeout_minutes: 15
     secrets:
