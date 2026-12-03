@@ -135,6 +135,19 @@ main() {
     [[ -x "${partial}/bin/adhere" ]] || fail "the incomplete engine was not replaced"
     [[ ! -e "${partial}/junk" ]] || fail "the incomplete engine's files were kept"
     echo "ok: an incomplete engine directory is replaced"
+
+    # tools_ref may name a branch of the engine repository, as gate.yml does
+    # with `main`: the hook resolves it to that branch's commit and installs
+    # the engine at that commit, as CI runs it.
+    printf 'jobs:\n  adherence:\n    with:\n      tools_ref: main\n' > "${repo}/.github/workflows/gate.yml"
+    quiet_git -C "${repo}" add .github/workflows/gate.yml
+    quiet_git -C "${repo}" commit -q -m "follow main"
+    pushed=0
+    XDG_DATA_HOME="${tmp}/data-branch" ADHERE_ENGINE_URL="file://${engine}" \
+        quiet_git -C "${repo}" push -q origin feature 2>"${tmp}/push-branch.log" || pushed=$?
+    [[ "${pushed}" -eq 0 ]] || { cat "${tmp}/push-branch.log" >&2; fail "the push failed with tools_ref naming a branch"; }
+    [[ -x "${tmp}/data-branch/tedious-gm-mcp/adherence/${pin}/bin/adhere" ]] || fail "the branch was not resolved to its commit"
+    echo "ok: a tools_ref naming a branch installs the engine at that branch's commit"
 }
 
 main "$@"
