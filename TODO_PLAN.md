@@ -1,7 +1,6 @@
 # tedious-gm-mcp -- TODO Plan
 
-> **Status:** Active
-> **Updated:** 2026-11-29
+> **Updated:** 2026-12-02
 > **Design:** none yet -- no design record exists for the transport layer,
 > which is where all current work sits.
 
@@ -96,11 +95,11 @@ Dropping the Forge subscription waits for task-053.
 
 The project's idea is the AI GM concept (`docs/concepts/ai-gm/`). NPC dialog is on `main` (PR#56). Cut-scenes are designed (`docs/design/DESIGN.cut-scenes.md`, tracked by Issue#69), and a spike proved one runs in Foundry. The owner put cut-scenes first. NPC dialog gets no further work until it has proven itself at a table. In order:
 
-The GM assistant is not part of the VTT (owner, 2026-11-29; `AGENT.md`). The records were amended to say so, and the adherence gate now runs in CI and before every push (task-049, done).
 
 - **task-052** -- bring NPC dialog's code off the VTT (Issue#73): the scene package from a file, the Foundry binding, a module that relays Foundry ids. The cut-scene build sits on this adapter layer.
 - **Cut-scene planning** -- break `ARCHITECTURE.cut-scenes.md` into test-first tasks. The test-first build and a live run of all six Crooked Antler cut-scenes follow. The local `spike/cut-scene` branch is deleted once the build replaces it.
-- **task-045** -- rehearse the tavern end to end with real players. It is what proves NPC dialog. Now unblocked: a remote player (Jason, `thedarklorde`, Corin Darksword) reaches the rig through the tunnel. Until Issue#73 is fixed, a player's client receives the whole scene package; tell the tester. First run 2026-11-30 with Jason; its findings are Issue#83 to Issue#105, not yet triaged.
+- **task-054, task-055, task-056, task-057** -- the four faults that stalled the first tavern run: banned words matching ordinary words, private lines lost, out-of-character lines answered, NPCs blind to the room. A second run proves nothing until they are fixed, so they come before task-045.
+- **task-045** -- rehearse the tavern end to end with real players. It is what proves NPC dialog. A remote player (Jason, `thedarklorde`, Corin Darksword) reaches the rig through the tunnel. Until Issue#73 is fixed, a player's client receives the whole scene package; tell the tester.
 - **The shared account password** (Issue#107, security) -- every local account shares a weak password, now reachable through the tunnel. The owner decides before the next session with players.
 - **task-053** -- make `mainland` self-contained before the Forge subscription ends.
 - **The table tool's shell tests** (Issue#81) -- its fail-closed paths are proven only by hand.
@@ -126,153 +125,32 @@ The GM assistant is not part of the VTT (owner, 2026-11-29; `AGENT.md`). The rec
 
 about: wip
 
-Six graphs were run on one prompt and seed (PR #15). The shipped default --
-D&D Battlemaps SDXL at 8 steps -- was the fastest (40 s) and rendered bare
-sand for a prompt full of objects. FLUX.1-schnell followed the prompt best
-(105 s); ControlNet held a supplied layout, which no prompt does; the SDXL
-battlemap LoRA looked best but drew a grid onto scenes that are created
-gridless.
+On one prompt and seed, the default (D&D Battlemaps SDXL, 8 steps) was the fastest but rendered bare sand for a prompt full of objects; FLUX.1-schnell followed the prompt best, ControlNet held a supplied layout, and the SDXL battlemap LoRA drew a grid onto gridless scenes. In play, the default's walls read well and its contents did not (#89). Unsettled: a `workflow` parameter, a different default, a layout-driven or layered path (#8, #89, task-023), and how much of the M1 Max timing generalises.
 
-Unsettled because the fix is a product decision, not a constant: a `workflow`
-parameter, a different default, a layout-driven path, or none of those
-(task-023, #8, #4). Also unsettled how much of this generalises off this
-machine -- every number is M1 Max / MPS, where Flux costs ~20 s per step
-against SDXL's ~2.5 s, and that ratio is what makes schnell usable and dev
-not.
-
-Triage 2026-11-29: kept as wip, no new evidence.
-
-Triage 2026-11-30: kept as wip. New evidence from play: two maps from the default engine carried a game well, but the owner judged them "very AI": clear walls, unreadable contents. A player took a bunk for a chest. The owner's direction is a structure layer plus props as placed objects (Issue#89), which changes what "the engine" has to do.
-
-### 1. The two halves disagree about whether the connection is permanent
+### The two halves disagree about whether the connection is permanent
 
 about: wip
 
-The backend exits after the last wrapper disconnects, counting wrappers only
-and ignoring a still-bridged module. Since the legacy merge the module retries
-forever (backoff capped at 30 s), so the collision now costs a reconnect
-delay rather than a manual click.
+The backend exits after the last wrapper disconnects, counting wrappers only and ignoring a still-bridged module; the module retries forever, so the collision costs a reconnect delay. Over WebRTC the module also claims "connected" over a dead peer, while websocket mode reconnects unaided. Unsettled: neither side is authoritative about the connection's lifetime or transport, which wants a design record, not a constant.
 
-Still unsettled: the module retrying is one side of the contract, not a
-contract. The backend still exits under a bridged module, and nothing makes
-either side authoritative. That wants a design record, not a constant.
-
-Triage 2026-09-13: kept as wip. New evidence narrows it rather than settling
-it. On WebRTC the module does not merely give up; it keeps claiming
-"connected" over a dead peer, while websocket mode reconnected unaided after
-several restarts (task-004, second shape). So the transport choice is part of
-the lifecycle contract, not just the retry policy.
-
-Triage 2026-11-29: kept as wip, no new evidence.
-
-Triage 2026-11-30: kept as wip, no new evidence. The game-day backend was started by hand and stopped by hand.
-
-### 2. Tools written this session were not built test-first, and it showed
+### A test-first author misses I/O edge cases an adversary finds
 
 about: wip
 
-`backup-assets.mjs` was smoke-tested on 40 URLs, looked fine, and was
-committed. An adversarial review then found six defects that silently corrupt
-files, five reproducible end to end. Law 5 exists for this and was not
-followed.
-
-Unsettled because "write tests next time" is not the right correction. The
-defects were all in I/O edge cases -- content encoding, partial responses,
-case-folding filesystems -- that a unit test by the same author would likely
-have missed too. What caught them was an adversarial pass with a local HTTP
-harness. Whether that becomes a standing requirement for network-facing tools
-is the open question.
-
-Triage 2026-09-13: kept as wip. The map-generation fixes (#2, #3) were done
-test-first, but no CI runs tests (task-017), so a RED -> GREEN test here
-protects only the session that wrote it. Until a gate runs them, "test-first"
-is local discipline, not a guarantee.
-
-Triage 2026-11-28: kept as wip. CI now runs both packages' tests on every PR (PR#49), which closes the "local discipline" gap; the adversarial-harness question stays open, and the PR#51, PR#55 and PR#56 panels each found I/O and trust defects that the author's own tests missed.
-
-Triage 2026-11-29: kept as wip. More evidence for an adversarial pass: the table tool (PR#78), built test-first with 45 tests, drew 16 security findings from one fresh reviewer; the hook fix (PR#77) drew 6; the shell still has no tests (Issue#81). Whether an adversarial review becomes a standing requirement for tools that start processes or face the network is still open.
-
-Triage 2026-11-30: kept as wip. New evidence from NPC dialog's first player: 23 issues in one evening (Issue#83 to Issue#105), and the worst came from rules the tests encoded faithfully (a target beats a name; an escalation needs the secret's own words). Tests prove the design, not the design's fit to play.
+`backup-assets.mjs` passed a smoke test, then an adversarial review with a local HTTP harness found six defects that silently corrupt files (encoding, partial responses, case-folding filesystems). CI now runs the tests, yet the table tool, built test-first, still drew 16 security findings from one fresh reviewer. Unsettled: whether an adversarial pass becomes a standing requirement for tools that start processes or face the network.
 
 ### A live table is not a dev rig
 
 about: wip
 
-On 2026-09-12 the bridge was driven during a real session, with players
-online, a stream of GM requests, and the GM rearranging the world between
-them. A timestamped timeline of the session, with a friction analysis, is
-kept with the campaign material outside this repo, at
-`campaigns/new-undead/sessions/2026-09-12/timeline.md` in the GM's campaign
-tree (a sibling of this checkout; campaign material is not vendored here). Three mistakes had the same mechanism: state or effects the agent
-did not re-read before acting.
+At live tables (2026-09-12, and the Crooked Antler with a remote player on 2026-11-29) the agent's worst mistakes shared one mechanism: it acted on its own reading instead of on current state or on the player's and the owner's words. It reused remembered token positions, shipped a default that pulled every player onto a map, resolved actions the player had not declared, and made two story rulings alone (an unlock and a confession). The settled rules are in the foundry-mcp and foundry-battlemap skills.
 
-- A module default (`autoActivate = true`) pulled every player onto an
-  unprepared map (#3). The code had never been exercised with players
-  connected.
-- Tokens the GM had deliberately placed were moved back to positions the
-  agent had chosen an hour earlier, because the script used remembered
-  coordinates instead of reading current ones.
-- A sampler change was committed on the agent's judgement, then reverted
-  when the GM said card-art settings do not suit battlemaps.
+Unsettled: which player-visible effects and story rulings an agent may make alone, and how it asks the owner without stalling play.
 
-The settled parts have graduated to `.claude/skills/foundry-battlemap/` and
-`.claude/skills/foundry-mcp/`: re-read positions, keep tokens inside the
-scene rect, and a character name means that character's player. Unsettled:
-whether player-visible effects -- activation, pulling users, revealing
-tokens -- need a standing confirm-first rule in the skill, or whether
-per-default fixes like #3 are enough.
-
-Triage 2026-11-29: kept as wip. New evidence for the same mechanism, state not re-read before acting: the doctor's `listenAddress` advice was written from a key's presence in `options.json`, not from running it (#79; the settled rule is now in `AGENT.md`).
-
-Triage 2026-11-30: kept as wip. New evidence, same mechanism: the agent acted for the player instead of asking (Issue#90), placed tokens in the scene padding (Issue#83), and gave no setting before play (Issue#88). The settled parts are now in `AGENT.md`, Running a table as the GM agent. Still open: whether a confirm-first rule belongs in the foundry-mcp skill.
-
-### NPC dialog meets its first player
+### NPC dialog failed at the table on its rules, not its model
 
 about: wip
 
-Expected: NPC dialog, built test-first with a reply check, would carry a
-tavern conversation, and the failures would be the small model's. What
-happened, with one remote player on 2026-11-29: public talk, ambient lines,
-check unlocks, and the GM's silence, overrule, tell, unlock and takeback all
-worked. But a player spent most of 70 minutes stuck, and only the GM
-stepping in out of the dialog kept the scene alive. Why: the failures were
-mostly in the rules, not in the model.
+Expected: at the first real table (task-045) the small model would be the weak point. Actual: most failures were rules -- a banned word matching inside ordinary words, private lines lost, out-of-character lines answered, NPCs blind to who is in the room -- and two were the frozen design's own rules (a target beats a name, #97; escalation keyed on the secret's words, #99).
 
-- A package's own vocabulary tripped its banned-word check (Issue#93), so
-  NPCs deflected questions that public facts answer.
-- Private lines never reached the player (Issue#94).
-- Out-of-character lines were answered (Issue#95).
-- NPCs did not know who was in the room (Issue#96).
-- Two of the worst faults are the frozen design's own rules: a target beats
-  a name (Issue#97), and an escalation needs the secret's words in the
-  player's line (Issue#99). Both need the owner's amendment.
-- Dossier motives leaked the secrets the fact rules guard (Issue#100).
-
-Unsettled: how much a larger model would change, given that most faults sit
-in the rules. Also unsettled: whether the dialog can reach "proven at a
-table" (the owner's bar for further work) without the design amendments.
-The session's transcript, export and backend log are in the campaign tree,
-at `campaigns/tavern-demo/sessions/2026-11-29-game-day/`.
-
-### The GM agent's own account of game day
-
-about: wip
-
-Expected: the agent would answer each player line as it came, frame
-scenes, and report faults accurately. What happened: the player waited
-unanswered until the owner asked whether the agent's async loop was
-working. The agent gave no setting before play. It resolved actions the
-player had not declared (the chest, the hatch). It explained three faults
-wrongly before it read the evidence. Its first fix for chat bubbles did
-not work. A call that hung on a ping posted a stale message an hour later.
-And it unlocked a fact (F06) without waiting for the owner's answer.
-
-Why: it acted on the first plausible mechanism and on its own reading of
-the scene, instead of on evidence and on the player's words. The settled
-rules are now in `AGENT.md`, Running a table as the GM agent.
-
-Unsettled: where the agent's authority ends at the table. The owner let
-the agent run the game, and the agent then made two story rulings alone:
-unlocking F06, and voicing Wren's confession. It is not yet decided which
-rulings an agent GM may make alone and which wait for the owner, or how it
-asks without stalling play.
+Unsettled: how much a larger model would still change, and whether the dialog can be proven at a table before the design is amended.
