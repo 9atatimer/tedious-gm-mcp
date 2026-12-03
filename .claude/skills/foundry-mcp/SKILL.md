@@ -125,6 +125,52 @@ flag, so combatants show no initiative. When the GM says "take their
 initiative rolls", copy each total from chat onto the combatant. Only
 monsters rolled from the tracker carry the flag.
 
+**Frame every scene before play** (#88). Post one read-aloud message: where
+and when, the premise, how it relates to the last scene, the layout with
+each place pinged (`canvas.ping`), and a hook. A player knows only the
+setting the GM states.
+
+**The player acts; the GM describes** (#90). Answer a question and hand
+back. Resolve an action only as far as the player declared it, and confirm
+a hedged one ("I grab? the handle?") before resolving it.
+
+**A ruling on the game is the owner's.** Unlocking a fact, revealing a
+secret or ending a scene changes the campaign's story. Until the owner
+settles which rulings an agent may make alone (`TODO_PLAN.md`, Lessons
+Learned), propose every one and wait for the answer, even when told to run
+the table.
+
+**Watch for player activity before play** (#86). Nothing tells the agent
+that a player wrote or moved. Run a background command that attaches over
+CDP to the game tab in the GM browser, registers `createChatMessage` and
+`updateToken` hooks that skip the GM's own changes, and exits on the first
+event. Re-arm it after each event from the id of the last player message
+read, and report messages after that id first. A token update with an
+unchanged position is a player picking the token up, not a move.
+
+**When a player is stuck, say why in play.** A roll that can do nothing (an
+NPC with only secrets, a locked retry) gives no sign (#98), so the player
+rolls again. Give the reason, in the fiction or out of character.
+
+**NPC dialog at the table:**
+
+- Read outcomes in `$TMPDIR/foundry-mcp-server/mcp-server.log`, not in the
+  GM's notices, which stop showing new entries (#103). `Dialog line
+  handled` gives `outcome`: `reply`; `deflection` (the reply check replaced
+  the reply, or the model gave none usable); or `none` (nobody addressed,
+  or the NPC is silenced or taken back). A line whose handling threw logs
+  `Dialog line failed`. `Dialog roll handled` gives `tiers`: `null` for a
+  roll that is not a check on a voiced NPC, `{}` for a check that judged no
+  fact.
+- Private NPC lines show only in the GM's chat log, marked "privately to
+  <character>" (#94). Send each to the player as a whisper from the NPC.
+- Deflections on questions a public fact answers mean a check fault first.
+  A banned word of three or more letters also matches a word that starts
+  with it and adds up to four letters ("car" matches "carved", #93). Test
+  the package's facts against its out-of-setting list before play.
+- A chat bubble needs `chatBubble: true` in the options of
+  `ChatMessage.create` (#91); the message style alone draws nothing.
+
 **Live-world scripting gotchas met here** (GM tab, `evaluate_script`):
 
 - `game.actors.importFromCompendium(pack, id, updateData, options)` takes an

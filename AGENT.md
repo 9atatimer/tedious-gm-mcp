@@ -347,62 +347,6 @@ old one. If a combat had limited the player's movement, deleting the combat
 is not enough: the combat tracker must also be closed before the player can
 move. Evidence is on #68.
 
-## Running a table as the GM agent
-
-Rules for running a table as the agent. An issue number names the open fix;
-drop the workaround when it lands.
-
-- **No player activity reaches the agent** (#86). Nothing tells the agent
-  that a player wrote or moved, so a player waits until a human prompts it.
-  Arm a watch before play: a background command that attaches over CDP to
-  the game tab in the GM browser (see "The GM browser"), registers
-  `createChatMessage` and `updateToken` hooks that skip the GM's own
-  changes, and exits on the first event. Re-arm it after every
-  event from the id of the last player message read, and report messages
-  after that id first, so a message posted between two watches is not lost.
-  A token update with an unchanged position is a player picking the token
-  up; it is not a move.
-- **Read dialog outcomes in the backend log, not in the GM's notices.** The
-  notices are permanent toasts, newest first, and after a while new ones
-  stop appearing (#103). The log is `$TMPDIR/foundry-mcp-server/mcp-server.log`.
-  `Dialog line handled` gives `outcome`: `reply`, `deflection` (the reply
-  check replaced the model's reply, or the model gave no usable reply) or
-  `none` (nobody addressed, or the NPC is silenced or taken back). A line
-  whose handling threw logs `Dialog line failed` instead.
-  `Dialog roll handled` gives `tiers` per fact: `null` means the roll was
-  not a check on a voiced NPC, and `{}` means a check that judged no fact.
-- **Private NPC lines never reach the player** (#94). They show only in the
-  GM's own chat log, marked "privately to <character>". Until #94 is fixed,
-  send each one to the player as a whisper from the NPC.
-- **A deflection on an ordinary question is a check fault first.** A
-  banned word of three or more letters also matches a word that starts
-  with it and adds up to four letters ("car" matches "carved", #93); in a
-  phrase, only the last word does. So an NPC deflects questions its public
-  facts answer. Test the package's own facts against its out-of-setting list
-  before play.
-- **Chat bubbles need `chatBubble: true`** in the options of
-  `ChatMessage.create` (#91). A message style alone draws nothing.
-- **Frame every scene before play** (#88): one read-aloud message with
-  where and when, the premise, how it relates to the last scene, the layout
-  with each place pinged (`canvas.ping`), and a hook. A player knows only
-  the setting the GM states.
-- **The player acts; the GM describes** (#90). Answer a question and hand
-  back. Resolve an action only as far as the player declared it, and
-  confirm a hedged one ("I grab? the handle?") before resolving it.
-- **Read the evidence before you explain a fault.** Before you tell the
-  owner or a player why something failed, read what settles it: the
-  backend log, the code path, the player's screen. A plausible mechanism is
-  not a cause.
-- **Verify a live fix on the next real event before calling it done.**
-- **A ruling on the game is the owner's.** Unlocking a fact, revealing a
-  secret or ending a scene changes the campaign's story. Until the owner
-  settles which rulings an agent may make alone (`TODO_PLAN.md`, Lessons
-  Learned), propose every one and wait for the answer, even when told to
-  run the table.
-- **When a player is stuck, say why in play.** A roll that can do nothing
-  (an NPC with only secrets, a locked retry) gives no sign (#98), so the
-  player rolls again. Give the reason, in the fiction or out of character.
-
 ## Language
 
 Script names, workflow files and many code comments are German
