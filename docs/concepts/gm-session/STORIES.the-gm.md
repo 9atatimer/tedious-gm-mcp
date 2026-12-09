@@ -11,6 +11,6 @@ Bringing the table up, watching it, steering the AI, and shutting it down.
 - As the GM, I can talk to the AI that runs the show, and watch what it is doing.
 - As the GM, I can close a window without stopping the game; the session keeps running until I end it.
 - As the GM, I can come back to a running session after stepping away and find it as I left it.
-- As the GM, I can restart one part without bringing down the rest.
+- As the GM, I can restart one part without bringing down the other parts.
 - As the GM, I can shut the whole table down in one step, and know that nothing is left running.
-- As the GM, I can tell before the players arrive that the table is healthy and that only the players' door is open to the outside.
+- As the GM, I can tell before the players arrive that every part of the table is healthy, and who outside it can reach it.
