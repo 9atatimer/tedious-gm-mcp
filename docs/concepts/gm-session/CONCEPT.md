@@ -34,10 +34,10 @@ console -> tmux -> harness login -> harness session -> MCP and extensions
 
 ## Story sets
 
-| File | Theme |
-|---|---|
+| File              | Theme                                                                     |
+| ----------------- | ------------------------------------------------------------------------- |
 | STORIES.the-gm.md | Bringing the table up, watching it, steering the AI, and shutting it down |
-| STORIES.the-ai.md | What the AI running the show can reach, and what it cannot |
+| STORIES.the-ai.md | What the AI running the show can reach, and what it cannot                |
 
 ## Notes
 
@@ -51,6 +51,9 @@ console -> tmux -> harness login -> harness session -> MCP and extensions
 - The AI is a CLI invocation of an agent harness -- Claude, Gemini or
   Codex -- wired to the MCP server and/or empowered with extensions and
   skills. That session runs the whole show.
+- The GM goes straight to whichever surface they need: the AI, the daemon
+  console, the daemon's web UI, Foundry's web interface or Foundry's
+  console. No surface sits in front of another.
 - One icon, one double-click, starts it all.
 - The AI that runs the game is sandboxed (Issue#110: the game agent ran
   unsandboxed on 2026-11-30).
@@ -60,10 +63,6 @@ console -> tmux -> harness login -> harness session -> MCP and extensions
 - How the AI is contained. Docker's microVM sandbox (`clai --sbx`) and
   Claude Code's own macOS sandbox are both on the table (Issue#110); a
   Gemini or Codex harness brings its own.
-- Whether the GM reaches the AI's window only through tmux. An earlier
-  version of the chain put a console in HTML or a native window in front
-  of tmux; the tmux-centric version leaves it out, and every web interface
-  belongs to the daemon.
 - How this relates to the table tool (`npm run table`, `docs/ops/table.md`),
   which already starts, stops and doctors Ollama, ComfyUI, Foundry, the
   backend and the tunnel.

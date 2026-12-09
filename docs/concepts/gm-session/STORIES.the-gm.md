@@ -4,6 +4,7 @@ Bringing the table up, watching it, steering the AI, and shutting it down.
 
 - As the GM, I can start the whole AI GM by double-clicking one icon.
 - As the GM, I can see every part of the table come up, and which one did not.
+- As the GM, I can go straight to whatever I need -- the AI, the daemon console, the daemon's web UI, Foundry's web interface or Foundry's console -- without passing through another.
 - As the GM, I can read the console of any part -- Foundry, ComfyUI, the inference engines, the MCP daemon -- while the game runs.
 - As the GM, I can see from the browser which MCP connections are live and what state they are in.
 - As the GM, I can use the dialog UI and the rest of the AI's tools from the same browser session.
