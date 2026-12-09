@@ -27,6 +27,11 @@ Name components to act on only those: `npm run table -- restart backend`.
 - Copy `table.example.yaml` to `table.yaml` at the repository root and fill in your paths. It is gitignored.
 - Run `npm ci`, and `npm run build:release` in the checkout `backend.checkout` names.
 - `table.yaml` holds no secret. A secret is an `op://` reference; `op` asks 1Password for it when the table starts.
+- On a laptop running tds-utils lmde, Ollama is not the table's: leave `manage` off. There it is two instances of one Homebrew keg:
+  - the everyday brew service on `127.0.0.1:11434`, which owns the model store and is the one the backend uses;
+  - lmde's gateway engine on `127.0.0.1:11435`, run under `sandbox-exec` behind its own tunnel. It reads the same store and never writes it.
+
+  Pull models through 11434 only, and upgrade with `brew upgrade ollama`. lmde's keg watcher then restarts the gateway engine on the new binary (tds-utils `docs/design/OLLAMA-GATEWAY.DESIGN.md`). A model that needs a newer Ollama fails to pull with "model requires ollama version ..." until the keg is upgraded.
 
 ## What doctor checks
 
