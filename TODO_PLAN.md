@@ -95,12 +95,11 @@ Dropping the Forge subscription waits for task-053.
 
 The project's idea is the AI GM concept (`docs/concepts/ai-gm/`). NPC dialog is on `main` (PR#56). Cut-scenes are designed (`docs/design/DESIGN.cut-scenes.md`, tracked by Issue#69), and a spike proved one runs in Foundry. The owner put cut-scenes first. NPC dialog gets no further work until it has proven itself at a table. In order:
 
-
 - **task-052** -- bring NPC dialog's code off the VTT (Issue#73): the scene package from a file, the Foundry binding, a module that relays Foundry ids. The cut-scene build sits on this adapter layer.
 - **Cut-scene planning** -- break `ARCHITECTURE.cut-scenes.md` into test-first tasks. The test-first build and a live run of all six Crooked Antler cut-scenes follow. The local `spike/cut-scene` branch is deleted once the build replaces it.
 - **task-054, task-055, task-056, task-057** -- the four faults that stalled the first tavern run: banned words matching ordinary words, private lines lost, out-of-character lines answered, NPCs blind to the room. A second run proves nothing until they are fixed, so they come before task-045.
 - **task-045** -- rehearse the tavern end to end with real players. It is what proves NPC dialog. A remote player (Jason, `thedarklorde`, Corin Darksword) reaches the rig through the tunnel. Until Issue#73 is fixed, a player's client receives the whole scene package; tell the tester.
-- **The shared account password** (Issue#107, security) -- every local account shares a weak password, now reachable through the tunnel. The owner decides before the next session with players.
+- **Issue#110** (security) -- confine the game agent before the next session with players: the session that ran the 2026-11-30 game had the owner's shell, `op`, `asbot` and push while it read player and world text. The candidates are `clai --sbx` (a Docker microVM, the whole agent inside) and Claude Code's Seatbelt sandbox (shell commands only); either way the agent reaches only the backend's 31414. The red team follows.
 - **task-053** -- make `mainland` self-contained before the Forge subscription ends.
 - **The table tool's shell tests** (Issue#81) -- its fail-closed paths are proven only by hand.
 - **task-050** -- strike Windows from the user docs and the installer tree.
