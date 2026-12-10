@@ -92,7 +92,10 @@ likely staging, with exact shapes -- for free.
 - **E7 -- removal with a clean mask.** Re-run LaMa on a dressed variant
   with the mask from E4 or E6, and judge it against the empty variant:
   walls intact, floors plausible, no ghosting.
-- **E8 -- a first trained staging segmenter.** Only after E3 to E6 say
+- **E8 -- a first trained staging segmenter.** Per `RESEARCH.md`: start
+  with a frozen DINOv2 backbone and a light head, then SAM with LoRA;
+  pixels no label vouches for are ignored in the loss, not counted as
+  surface; copy-paste multiplies labelled props. Only after E3 to E6 say
   what labels exist. Questions to settle then: which labels, which model,
   how tiles are cut, what is held out for testing (whole creators, not
   just whole maps).
