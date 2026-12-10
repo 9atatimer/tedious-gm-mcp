@@ -6,6 +6,23 @@ we tried, what it showed, what comes next. It is not a design record;
 what survives the experiments is written into the concept or a design
 record when the branch lands, and this file is dropped or squashed then.
 
+## Aim
+
+Two corpora from the one library, in this order:
+
+- **The evaluation corpus first.** Small (20 to 40 maps), every label
+  checked by eye, never trained on. Variant sets where the empty variant
+  is the right answer, and dd2vtt maps whose labels were verified. Whole
+  creators are held out, so a score says whether a model works on an
+  artist it never saw. Every candidate is scored on it, starting with the
+  zero-shot pipeline of E1 and E2 as the baseline.
+- **The training corpus second.** Large: every dd2vtt map not held out,
+  labelled programmatically from its walls, portals and object outlines,
+  without hand checking.
+
+E3 to E5 decide what the dd2vtt labels are worth; both corpora depend on
+that answer.
+
 ## Ground rules
 
 - **The bar is human-made maps.** The owner's library of bought maps is
