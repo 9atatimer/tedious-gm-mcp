@@ -44,6 +44,23 @@ This is the acceptance test for every experiment: recomposition equals
 the source, pixel for pixel; then, with props moved, how good the gaps
 look.
 
+## The bundle: a meta-map (owner, 2026-12-10)
+
+The split is bundled into a meta-map of our own, which the DM assistant
+reads to recompose the source map with movable props. It should work with
+Foundry, Roll20 and other VTTs.
+
+Proposed, not decided: make it Universal VTT (the format `.dd2vtt` files
+already are: image, `line_of_sight`, `portals`, `lights`, `resolution`)
+plus a props layer. The image is the background; walls, doors and lights
+are carried over from the source when it has them; a new list holds each
+prop's image, position, size and rotation. A VTT that ignores the props
+list still gets a usable empty map; ours recomposes the full one.
+
+To find out: which VTTs import Universal VTT today, and how (Foundry by
+module; Roll20 not yet checked); whether the format tolerates an extra
+top-level key; how big a bundle gets with base64 images.
+
 ## Approach (owner, 2026-12-10)
 
 - **One eraser.** A pretrained image model with a LoRA tuned to erase
