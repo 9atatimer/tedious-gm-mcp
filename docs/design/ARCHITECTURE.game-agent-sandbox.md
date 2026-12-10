@@ -346,6 +346,7 @@ adapters `node:` modules.
 | How the egress proxy tells the provider from a host behind it | the TLS server name must match the provider host                                                                       | a CONNECT name alone can be fronted through a shared edge                                                                                 |
 | What stop and the refusal filter key on                       | a dedicated macOS user the session runs as (Q4)                                                                        | a process group can be left by any child; a user cannot. This is an identity for stop, not the walls the design rejected a second user as |
 | Where the harness reads its settings and instructions         | the read-only kit as working directory; its config directory re-made each start, with every settings path denied write | a steered agent must not turn its relays back on or leave orders for the next session                                                     |
+| Q4: the dedicated user (appended)                             | approved: a one-time account on the GM's Mac and a rule letting the launcher start the session as it                   | owner, 2026-12-10, in session (Issue#110); the account's name is a configured value, in the as-built                                      |
 
 ---
 
