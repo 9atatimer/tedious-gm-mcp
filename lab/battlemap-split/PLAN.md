@@ -57,9 +57,24 @@ are carried over from the source when it has them; a new list holds each
 prop's image, position, size and rotation. A VTT that ignores the props
 list still gets a usable empty map; ours recomposes the full one.
 
-To find out: which VTTs import Universal VTT today, and how (Foundry by
-module; Roll20 not yet checked); whether the format tolerates an extra
-top-level key; how big a bundle gets with base64 images.
+Who reads Universal VTT (searched 2026-12-10; `.uvtt`, `.dd2vtt` and
+`.df2vtt` are one format under three names):
+
+- Roll20 natively, from the Page Menu: walls, doors, windows and lights
+  become editable Dynamic Lighting objects (Dynamic Lighting needs a
+  subscription).
+  https://help.roll20.net/hc/en-us/articles/41643201127831-Universal-Virtual-Tabletop-UVTT-Support
+- Foundry through the Universal Battlemap Importer module, verified for
+  Foundry 14. https://foundryvtt.com/packages/dd-import/
+- Fantasy Grounds through third-party converters, e.g. uvtt2fgu.
+  https://github.com/Imagix/uvtt2fgu
+- Written by Dungeondraft, Dungeon Alchemist, Dungeon Fog, Arkenforge and
+  MapForge; Czepeku sells maps in it.
+- Owlbear Rodeo: nothing found either way.
+
+To find out: whether Roll20's and Foundry's importers ignore an extra
+top-level props key or reject the file; how big a bundle gets with base64
+images.
 
 ## Approach (owner, 2026-12-10)
 
