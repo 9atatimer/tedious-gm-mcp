@@ -26,6 +26,12 @@ The owner pictures this as a pipeline, perhaps around a model trained at
 home on maps built for the purpose. The owner's sketch of how it might
 work is kept beside this note in `SKETCH.two-stage-pipeline.md`.
 
+The owner sharpened the idea on 2026-12-09: train a model to remove any
+staging, leaving just the **surface** (terrain and floors) and the
+**features** (walls, rivers, ditches, trees). That alone would get 80%
+of the way there, or 90%, or maybe all of it. Cutting the staging out
+as pieces of its own comes after.
+
 We may find a better home for this than this repo; it is captured here
 first because map generation lives here.
 
@@ -40,8 +46,10 @@ first because map generation lives here.
 
 **Settled by the owner, 2026-12-09:**
 
-- The two layers are terrain and staging. Walls are terrain and must never
-  be taken for staging.
+- A map holds surface (terrain and floors), features (walls, rivers,
+  ditches, trees) and staging. Removing the staging and keeping the
+  surface and features is most of the value; cutting staging out as
+  pieces is second. Walls are never taken for staging.
 - Coarse cutouts of the staging are good enough; a pixel-perfect edge is
   not the aim.
 - The shadow a piece of staging casts goes with it: the terrain that comes
@@ -59,7 +67,9 @@ first because map generation lives here.
   GM places.
 - Whether the split runs as part of generation, on demand on any map, or
   both.
-- Exterior maps, which the owner did not mention.
+- How far exterior maps go: rivers, ditches and trees are features, so
+  outdoor maps are in view, but nothing was said about what outdoor
+  staging is.
 
 **Leans on:**
 
@@ -67,3 +77,24 @@ first because map generation lives here.
   its default model's walls read well and its contents did not (#89).
 - A set of maps split by hand, or built from separate layers, to learn
   from. None exists yet.
+
+**Spike, 2026-12-09** (one question: how far do off-the-shelf models get
+on our ComfyUI maps with no training?). Two maps from the 2026-11-29 game
+went through text-prompted detection (Grounding DINO), box-to-mask
+segmentation (SAM) and LaMa inpainting over the dilated masks, on the
+M1 Max, about 40 seconds a map. The code was thrown away.
+
+- Removal is already good. Where a mask was right, LaMa filled the floor
+  and continued the walls cleanly: barrels, crates, beds and a bar counter
+  were gone with no ghost and no shadow.
+- Knowing what is staging is the gap. The detector's confidence on this
+  art was low (0.22 to 0.37); it missed many props (chests, a long table,
+  weapon racks, banners), and it took features for staging -- a whole
+  storeroom labelled "shelf" and an outdoor rubble patch labelled "corpse"
+  were erased, inner walls with them.
+- So the part worth training is the one that tells staging from surface
+  and features. An off-the-shelf inpainter may do for the removal.
+- Training pairs need not be composited by hand: ComfyUI can render a room
+  empty and then the same room dressed, in our own art style, with the
+  difference as the label. That is an alternative to the sketch's
+  composited assets, not yet tried.
