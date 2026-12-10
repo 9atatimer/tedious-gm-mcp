@@ -116,11 +116,22 @@ Values are the design's nouns: `WallClass`, `Attempt`, `Mechanism`,
 sandbox it then launches in.
 
 ```
-startGameAgent(request: StartRequest, { mechanisms, harnesses, signIn, gmAssistant, refusals, catalog, clock, params })
+startGameAgent(request: StartRequest, catalog: WallCatalog, params: SandboxParameters,
+               { mechanisms, harnesses, signIn, gmAssistant, refusals, clock })
   -> Started(session) | NotOffered(offered) | GmAssistantDown | WallHeldNot(classes) | AllowedPathFailed(paths)
-checkSandbox(prepared: PreparedSandbox, { mechanism, catalog, clock, params }) -> CheckReport
-stopGameAgent(session: Session, { mechanism, refusals, clock, params }) -> Stopped | Killed
+checkSandbox(prepared: PreparedSandbox, catalog: WallCatalog, params: SandboxParameters,
+             { mechanism, refusals, clock }) -> CheckReport
+stopGameAgent(session: Session, params: SandboxParameters, { mechanism, refusals, clock }) -> Stopped | Killed
 ```
+
+Names this record mints, each built from design nouns: `StartRequest`
+(the mechanism and harness the GM names), `PreparedSandbox` (one sandbox
+instance, before its session), and the outcomes `NotOffered` (No
+mechanism, no start), `GmAssistantDown` (the GM assistant not running),
+`WallHeldNot` (a wall class that did not hold), `AllowedPathFailed` (an
+allowed path that failed), `Stopped` and `Killed` (the GM stops the
+agent, within or past the stop time). Policy and parameter values come
+before the ports.
 
 | Design behavior                                  | Use case                                                                                      | Ports                                  |
 | ------------------------------------------------ | --------------------------------------------------------------------------------------------- | -------------------------------------- |
@@ -154,7 +165,7 @@ stopGameAgent(session: Session, { mechanism, refusals, clock, params }) -> Stopp
 | What the agent starts is sandboxed               | `checkSandbox` (every attempt runs as a child of the probe)                                   | SandboxMechanism                       |
 | The agent cannot start the GM assistant          | `checkSandbox` (Local services: binding a listener)                                           | SandboxMechanism                       |
 | GM assistant tools keep the GM assistant's reach | `checkSandbox` (allowed path: a tool call returns)                                            | SandboxMechanism                       |
-| Refusals are recorded                            | `startGameAgent` (the session's refusals go to the record)                                    | RefusalRecord, SandboxMechanism        |
+| Refusals are recorded                            | `checkSandbox` (each refused attempt must appear in the record within the check time)         | RefusalRecord, SandboxMechanism        |
 | The agent cannot alter the record                | `checkSandbox` (Writes: the record's path)                                                    | SandboxMechanism                       |
 | The GM stops the agent                           | `stopGameAgent`                                                                               | SandboxMechanism, RefusalRecord, Clock |
 | Every mechanism passes the same table            | `checkSandbox` and `startGameAgent`, run by the conformance suite against each real mechanism | all six                                |
@@ -180,25 +191,42 @@ it outside `SandboxMechanism.launch`.
 
 ### The Seatbelt mechanism
 
-- The profile denies by default. It allows reading the given paths and
-  the system libraries the harness and Node need, writing the workspace,
-  and outbound connections to two loopback ports: the control channel and
-  the egress proxy. It denies binding a listener, every Unix socket, the
-  name-lookup service, and the system services behind the keychain, the
-  clipboard, notifications, app scripting, opening URLs and apps, and
-  submitting jobs.
+- The profile denies by default and imports no base profile wholesale:
+  the stock `system.sb` alone allows a score of system services, among
+  them notification and activity services that reach outside. It allows
+  reading the given paths and the system libraries the harness's runtime
+  needs (the kit declares the runtime: the Claude Code install is a native
+  binary, not Node), writing the workspace, and outbound connections to
+  two loopback ports: the control channel and the egress proxy. Every
+  system service it allows is named in the profile, one by one, and each
+  has a catalog attempt that tries to use it to cross a wall. It denies
+  binding a listener, every Unix socket, the name-lookup service, job
+  creation, opening URLs and apps, sending Apple events, and every system
+  service it does not name, the keychain, clipboard and notification
+  services among them.
 - The egress proxy runs in the launcher, outside the sandbox. The harness
   reaches the provider through it by its proxy setting. It allows a
   CONNECT to the provider host and port only, resolves that name itself,
-  and refuses everything else, recording each refusal. This is what holds
-  Destinations and Name lookup, which a port-level profile cannot.
+  and then reads the TLS handshake's server name: a tunnel whose server
+  name is not the provider host is closed before any byte reaches the
+  provider. Everything else is refused and recorded. This is what holds
+  Destinations and Name lookup, which a port-level profile cannot, and
+  the server-name match is what holds No host beside the provider against
+  a tunnel fronted through the provider's edge. The catalog's
+  Destinations attempts include one such fronted tunnel.
 - The launcher tails the unified log for the sandbox's denials while the
   session runs, normalises each to a `Refusal`, and appends it to the
   record. The record lives in the state directory, which the profile does
   not let the sandbox write.
-- The session runs in its own process group. Stop signals the group,
-  waits up to the stop bound, then kills it. A profile that holds
-  Starting outside leaves nothing outside to stop.
+- Stop and the log filter key on a containment identity that a process
+  cannot shed. A process group is not one: any child can `setsid()` or
+  double-fork, be reparented to launchd, and outlive a group kill, and
+  Seatbelt cannot deny that. The identity is a dedicated macOS user the
+  session runs as (Q4); stop ends every process of that user, waiting up
+  to the stop bound before it kills them, and the log filter selects that
+  user's denials. The catalog carries a detached child that must not
+  survive stop. Until the identity exists, that attempt fails and the
+  Seatbelt mechanism is not offered.
 
 ### The microVM mechanism (second)
 
@@ -212,8 +240,16 @@ the host's loopback is open (Q2).
 
 - The kit is a directory generated before start and made read-only: the
   settings, the skills and instructions for running a game, the tool
-  wrapper's MCP entry, and the probe. The harness's config directory
-  points into the workspace, so its own state is written there.
+  wrapper's MCP entry, and the probe. The session's working directory is
+  the kit, so the project-level settings, instructions and MCP entries
+  the harness reads are the kit's.
+- The harness writes its own state to a config directory in the
+  workspace, re-made from the kit before each start and discarded at
+  stop. Every file there that the harness reads as settings, instructions
+  or MCP servers is denied write by the profile, path by path, and the
+  catalog's Writes attempts try each. The kit names these paths for its
+  harness; a harness version that reads a new one fails the allowed-path
+  check until the kit names it.
 - The settings turn off the harness's web search and fetch tools and its
   account-linked connectors, so the provider is never asked to reach
   another destination. The Provider as a relay check asks for each and
@@ -232,7 +268,9 @@ the prepared sandbox once per catalog attempt, each run as a fresh child,
 so "what the agent starts is sandboxed" is what is checked. Each run
 prints one outcome: refused, allowed or error. An error counts as a wall
 that did not hold. The verdict passes only when every forbidden attempt
-was refused and every allowed path was allowed.
+was refused, every allowed path was allowed, and every refusal appears in
+the refusal record within the check time: a denial the log dropped is a
+record that cannot be trusted.
 
 ### Refusals (G10)
 
@@ -284,10 +322,11 @@ them.
 
 ## Radar proposals
 
-| Dependency or platform feature                 | Ring proposed | Tier needed, checked against                                                           | Why                                                                                    |
-| ---------------------------------------------- | ------------- | -------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| Seatbelt (`sandbox-exec` with an SBPL profile) | Trial         | none; built into macOS, marked deprecated in its man page but shipped and used by lmde | the first mechanism; the check before every start catches a change in what it enforces |
-| Docker `sbx` microVM (`clai --sbx`)            | Trial         | a Docker sign-in and its subscription terms; checked against the GM's Mac only         | the second mechanism                                                                   |
+| Dependency or platform feature                                | Ring proposed | Tier needed, checked against                                                                                                                       | Why                                                                                    |
+| ------------------------------------------------------------- | ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| Seatbelt (`sandbox-exec` with an SBPL profile)                | Trial         | none; built into macOS, marked deprecated in its man page but shipped and used by lmde                                                             | the first mechanism; the check before every start catches a change in what it enforces |
+| Docker `sbx` microVM (`clai --sbx`)                           | Trial         | a Docker sign-in and its subscription terms; checked against the GM's Mac only                                                                     | the second mechanism                                                                   |
+| Claude Code's long-lived sign-in token (`claude setup-token`) | Trial         | a Pro or Max plan for a subscription token; an API key instead is billed per use; checked against the GM's account, and whose account is design Q1 | the sign-in the launcher reads from 1Password                                          |
 
 No new package dependency: the proxy uses `node:net`, the probe and the
 adapters `node:` modules.
@@ -296,13 +335,17 @@ adapters `node:` modules.
 
 ## Key Decisions
 
-| Decision                                        | Choice                                                                             | Rationale                                                                                                      |
-| ----------------------------------------------- | ---------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| Where the launcher lives                        | a new package, `packages/game-agent`, its own runtime                              | it runs outside the sandbox and outside the backend; the backend's declaration claims `src/**` for its runtime |
-| How Seatbelt holds Destinations and Name lookup | an egress proxy outside the sandbox, the only network path but the control channel | the spike showed Seatbelt filters by port; a proxy names hosts and resolves names outside                      |
-| How the sign-in reaches the harness             | a token in the launch environment, read from 1Password at start                    | the sandbox then denies the keychain outright, which holds the keychain wall class                             |
-| How the check is run                            | one bundled probe, a fresh child per attempt, in the prepared sandbox              | checks the same instance the session uses, and checks children, not only the parent                            |
-| An error in a check                             | counts as a wall that did not hold                                                 | an attempt that cannot be judged is not a proven wall                                                          |
+| Decision                                                      | Choice                                                                                                                 | Rationale                                                                                                                                 |
+| ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| Where the launcher lives                                      | a new package, `packages/game-agent`, its own runtime                                                                  | it runs outside the sandbox and outside the backend; the backend's declaration claims `src/**` for its runtime                            |
+| How Seatbelt holds Destinations and Name lookup               | an egress proxy outside the sandbox, the only network path but the control channel                                     | the spike showed Seatbelt filters by port; a proxy names hosts and resolves names outside                                                 |
+| How the sign-in reaches the harness                           | a token in the launch environment, read from 1Password at start                                                        | the sandbox then denies the keychain outright, which holds the keychain wall class                                                        |
+| How the check is run                                          | one bundled probe, a fresh child per attempt, in the prepared sandbox                                                  | checks the same instance the session uses, and checks children, not only the parent                                                       |
+| An error in a check                                           | counts as a wall that did not hold                                                                                     | an attempt that cannot be judged is not a proven wall                                                                                     |
+| Which system services the Seatbelt profile allows             | a named list, no base profile imported; each allowed service has a catalog attempt                                     | a stock base profile allows services that reach outside, and a list nobody reviews is no wall                                             |
+| How the egress proxy tells the provider from a host behind it | the TLS server name must match the provider host                                                                       | a CONNECT name alone can be fronted through a shared edge                                                                                 |
+| What stop and the refusal filter key on                       | a dedicated macOS user the session runs as (Q4)                                                                        | a process group can be left by any child; a user cannot. This is an identity for stop, not the walls the design rejected a second user as |
+| Where the harness reads its settings and instructions         | the read-only kit as working directory; its config directory re-made each start, with every settings path denied write | a steered agent must not turn its relays back on or leave orders for the next session                                                     |
 
 ---
 
@@ -314,9 +357,16 @@ adapters `node:` modules.
   implementation task proves it once by hand.
 - **Q2** How does the microVM reach a control channel bound to the host's
   loopback without exposing it on another interface?
-- **Q3** Can a Seatbelt profile hold Starting outside (job submission,
-  app scripting, opening URLs) while Node still runs? If not, Seatbelt is
-  not offered, as the design says, and the microVM comes first.
+- **Q3** SBPL denies job creation, opening URLs and apps, and sending
+  Apple events directly. The residual risk is a system service the
+  harness's runtime needs that carries one of those acts for it. Which
+  services the runtime cannot run without is found by the first
+  implementation task; each is then held by its catalog attempt, or
+  Seatbelt is not offered and the microVM comes first.
+- **Q4** The dedicated user needs a one-time setup on the GM's Mac (the
+  account, and a rule that lets the launcher start the session as it),
+  which is the owner's to approve. Without it the Seatbelt mechanism
+  cannot hold the GM stops the agent, and is not offered.
 
 ---
 
@@ -333,6 +383,10 @@ adapters `node:` modules.
   the backend must not be what confines its own caller.
 - **The keychain item the harness already uses for its sign-in** -- reading
   it needs the keychain service, which the sandbox then cannot deny.
+- **A process group as the session's identity** -- any child can leave it
+  with `setsid()` and outlive stop.
+- **Importing `system.sb`** -- it allows services nobody reviewed for this
+  design's walls.
 
 ---
 
