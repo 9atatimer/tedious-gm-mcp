@@ -75,15 +75,12 @@ likely staging, with exact shapes -- for free.
 
 ## TODO
 
-- **E3 -- do dd2vtt walls line up with the image?** Extract one map's
-  image and draw `line_of_sight`, `objects_line_of_sight` and `portals`
-  over it at `pixels_per_grid`. Pass: walls sit on the drawn walls to
-  within a few pixels, on three maps by different creators.
-- **E4 -- what do `objects_line_of_sight` outline?** On the same maps,
-  judge by eye which outlines are staging (furniture, crates, statues),
-  which are features (pillars, trees, rock), and what staging has no
-  outline at all. This decides whether it is a staging label, a partial
-  one, or a feature label.
+- **E4b -- where can a staging label come from?** E4 showed dd2vtt
+  carries no staging. Candidates: variant pairs with the lighting change
+  taken out (E6); props composited onto human-made empty maps, with
+  shadows, as the sketch proposes but on human terrain; Dungeondraft asset
+  packs, if the library holds any, as the prop source. Find what the
+  library has before choosing.
 - **E5 -- index the library.** One pass over all ~410 dd2vtt (loose and
   zipped, deduplicated by content hash): creator, size, grid, counts of
   walls, objects, portals and lights, whether a variant sibling exists.
@@ -113,5 +110,23 @@ likely staging, with exact shapes -- for free.
   variant is lit differently. Removal could not be judged on that mask.
   Conclusion: zero-shot detection is not usable; a trained model is
   needed, and its labels need a better source than a raw pixel diff.
+- **E3, 2026-12-10 -- dd2vtt walls line up with the image: yes,
+  exactly.** `e3_overlay.py` drew `line_of_sight`, `objects_line_of_sight`
+  and `portals` at `pixels_per_grid` over the embedded image of four maps
+  (SpiderCave Temple, Asian Pagoda Temple 1st floor, Mad Scientist Tower
+  dungeon, Gildenglade underground). Image size equals `map_size` x
+  `pixels_per_grid` on all four, and walls and doors sit on the drawn
+  walls and doors with no visible offset. The polyline runs along the
+  wall's line, not its drawn thickness, so a wall mask is the polyline
+  widened to the drawn wall. Outputs:
+  `~/.local/share/battlemap-split/e3/`.
+- **E4, 2026-12-10 -- `objects_line_of_sight` is not a staging label.**
+  On Mad Scientist Tower its four outlines are the room's four pillars;
+  the table, chairs, shelves, crates and barrels have none. Across the
+  260 loose maps only 52 have any object outline (1,009 in all), beside
+  10,558 walls and 6,005 portals. So dd2vtt gives a near-perfect
+  **features** label (walls, doors, windows, sight-blocking pillars) and
+  no staging label. That is still half the job: it marks what the
+  removal must never touch.
 - **E0, 2026-12-10 -- count the material.** About 410 distinct dd2vtt
   maps; see The material.
