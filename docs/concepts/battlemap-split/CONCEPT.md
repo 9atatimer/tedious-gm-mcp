@@ -36,8 +36,19 @@ staging, leaving just the **surface** (terrain and floors) and the
 of the way there, or 90%, or maybe all of it. Cutting the staging out
 as pieces of its own comes after.
 
-We may find a better home for this than this repo; it is captured here
-first because map generation lives here.
+On 2026-12-10 the owner named the result. A source map goes through the
+split and comes out as two layers of artwork, a background and the
+props, bundled as one meta-map. Put back together, they look exactly like
+the source; but now the props can be removed, rotated and moved. Fuzzy
+edges are still a win: most of the time nothing moves and no one will
+ever know, and when something must move, it can.
+
+It is a tool of the AI GM's workbench. The AI GM takes a staged map
+through it and gets back a background fit for the map layer and a set of
+staging tiles, and can put the source map back together on the table with
+the tiles movable. The VTT the players use is no more interesting than the
+model that does the split or the pipeline the art came from: Foundry and
+Roll20 are just what the players interact through.
 
 ## Story sets
 
@@ -65,12 +76,30 @@ first because map generation lives here.
   medium-to-advanced manipulation: welcome if the split gives it
   naturally, not required if it does not, and something to improve later.
 
+**Settled by the owner, 2026-12-10:**
+
+- The output is a background and a set of props that recompose to look
+  exactly like the source map, with the props movable. Fuzzy edges are
+  acceptable.
+- The split, its bundle and its use belong to the AI GM's workbench. The
+  VTT, the splitting model and the art pipeline (ComfyUI or any other) are
+  each interchangeable; none of them defines the tool.
+- The training material is human-made maps that are unstaged or staged
+  precisely enough that we know what is staging and what is background;
+  most of it trains, a small part checks the training, and a part the
+  model never sees tests it.
+- One approach approved for the experiments: a pretrained image model
+  with a LoRA tuned to erase staging, with the staging recovered from the
+  difference.
+
 **Still open:**
 
 - Where this lives: in this repo, beside `generate-map`, or a home of its
   own.
-- Whether staging pieces come back as tokens, tiles, or plain images the
-  GM places.
+- What the meta-map bundle is. The lab proposes Universal VTT (the format
+  Dungeondraft exports, which Roll20 and Foundry import) plus a props
+  layer; a stock import of that gives the background alone, so movable
+  props need the AI GM, or an importer of ours, to place them.
 - Whether the split runs as part of generation, on demand on any map, or
   both.
 - How far exterior maps go: rivers, ditches and trees are features, so
