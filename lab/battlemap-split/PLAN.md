@@ -23,6 +23,27 @@ Two corpora from the one library, in this order:
 E3 to E5 decide what the dd2vtt labels are worth; both corpora depend on
 that answer.
 
+## The target (owner, 2026-12-10)
+
+source map -> split -> {background, props}, and background with props on
+top looks exactly like the source map. Fuzzy prop edges are still a win:
+most of the time nothing moves and nobody can tell; when something must
+move, it can.
+
+How the split guarantees it, whatever the model's quality:
+
+- The props layer is the source's own pixels, cut out by the prop mask.
+- The background is the source's own pixels outside the mask; only under
+  the mask does the eraser's fill appear.
+- So stacking the layers reproduces the source exactly. The eraser's work
+  shows only in the gap a moved prop leaves; a loose mask only means a
+  little floor travels with the prop.
+- In Foundry: the background is the scene image, each prop a tile.
+
+This is the acceptance test for every experiment: recomposition equals
+the source, pixel for pixel; then, with props moved, how good the gaps
+look.
+
 ## Approach (owner, 2026-12-10)
 
 - **One eraser.** A pretrained image model with a LoRA tuned to erase
