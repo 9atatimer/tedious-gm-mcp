@@ -12,12 +12,16 @@ tables, rugs, bookcases. Out of one flat image come a clean terrain map
 and a set of staging pieces, each cut out on its own so it can be placed,
 moved or left off.
 
-This matters most for the maps ComfyUI makes for us. Generation often puts
-bodies and chests or doors where the scene does not want them, and today
-the only fix is to generate again and hope. A model that can split the
-map lets the GM keep the room and remove or adjust what is in it.
+The maps that matter are the ones people make and sell. The quality bar
+is a human-made battlemap, and a model is judged against maps of that
+quality.
 
-It helps just as much with pre-made interior battlemaps. A bought or
+ComfyUI's maps are trash, and are never used to train or judge a model:
+garbage in, garbage out. Generation often puts bodies and chests or doors
+where the scene does not want them, and if the split happens to clean
+those up too, that is a relief, not an expectation.
+
+It helps most with pre-made interior battlemaps. A bought or
 downloaded tavern comes dressed for someone else's story. Split, its
 terrain can be dressed again for this one, and reused across scenes, and
 its staging becomes a library of props.
@@ -54,7 +58,9 @@ first because map generation lives here.
   not the aim.
 - The shadow a piece of staging casts goes with it: the terrain that comes
   back has no shadow where the piece stood.
-- It is wanted first for ComfyUI's maps, and for pre-made interior maps.
+- The quality bar is human-made, bought maps. ComfyUI maps are never
+  training or test data; it working on them would be a relief, nothing
+  more.
 - Doors are take-it-or-leave-it. Moving or removing a door is a
   medium-to-advanced manipulation: welcome if the split gives it
   naturally, not required if it does not, and something to improve later.
@@ -75,11 +81,19 @@ first because map generation lives here.
 
 - Map generation (`generate-map` -> ComfyUI -> scene), and the finding that
   its default model's walls read well and its contents did not (#89).
-- A set of maps split by hand, or built from separate layers, to learn
-  from. None exists yet.
+- The owner's library of bought battlemaps (a shared folder, about
+  106 GB), the material a model is tested against.
+- Human-made maps sold in variants of one room -- the same cave empty, as
+  a temple, and webbed (`057 SpiderCaveAndVariants`) -- where the empty
+  variant is the right answer for the others. How many such sets the
+  library holds is not yet counted.
+- Dungeondraft exports (`.dd2vtt`, about 260 in the library), which carry
+  each map's walls and doors as data beside the image.
 
 **Spike, 2026-12-09** (one question: how far do off-the-shelf models get
-on our ComfyUI maps with no training?). Two maps from the 2026-11-29 game
+with no training?). It ran on the wrong material: two ComfyUI maps from
+the 2026-11-29 game, below the bar the owner set afterwards, so it says
+little about human-made maps. They
 went through text-prompted detection (Grounding DINO), box-to-mask
 segmentation (SAM) and LaMa inpainting over the dilated masks, on the
 M1 Max, about 40 seconds a map. The code was thrown away.
@@ -92,9 +106,6 @@ M1 Max, about 40 seconds a map. The code was thrown away.
   weapon racks, banners), and it took features for staging -- a whole
   storeroom labelled "shelf" and an outdoor rubble patch labelled "corpse"
   were erased, inner walls with them.
-- So the part worth training is the one that tells staging from surface
-  and features. An off-the-shelf inpainter may do for the removal.
-- Training pairs need not be composited by hand: ComfyUI can render a room
-  empty and then the same room dressed, in our own art style, with the
-  difference as the label. That is an alternative to the sketch's
-  composited assets, not yet tried.
+- On those maps, telling staging from surface and features was the weak
+  part, and removal the strong one. Whether that holds on human-made maps
+  is the next question.
