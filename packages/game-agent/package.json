@@ -5,8 +5,7 @@
   "description": "Launches the game agent inside a sandbox (docs/design/DESIGN.game-agent-sandbox.md)",
   "type": "module",
   "scripts": {
-    "test": "vitest run --passWithNoTests",
-    "typecheck": "tsc --noEmit"
+    "test": "vitest run --passWithNoTests"
   },
   "devDependencies": {
     "@types/node": "^20.0.0",

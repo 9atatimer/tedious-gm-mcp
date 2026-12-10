@@ -34,5 +34,6 @@ game-agent = [
     "src/ports.ts",
     "src/adapters/**",
     "src/cli.ts",
+    "src/testing/**",
 ]
-probe = ["src/probe.ts", "src/probe-main.ts"]
+probe = ["src/probe.ts", "src/probe-main.ts", "src/probe.test.ts"]
