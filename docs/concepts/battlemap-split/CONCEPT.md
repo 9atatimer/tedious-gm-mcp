@@ -109,3 +109,23 @@ M1 Max, about 40 seconds a map. The code was thrown away.
 - On those maps, telling staging from surface and features was the weak
   part, and removal the strong one. Whether that holds on human-made maps
   is the next question.
+
+**Spike, 2026-12-09, second** (one question: on a human-made map, how
+does each stage do on its own?). `057 SpiderCaveAndVariants` from the
+owner's library: Temple and Webbed, each against Empty, at 2048 px. The
+code was thrown away.
+
+- Zero-shot detection failed on human art, worse than on ComfyUI's. It
+  found 7% and 19% of the staging, and took the cave's glowing pools -- a
+  feature -- for egg sacs and erased them. A trained model is needed to
+  tell staging from features.
+- A variant pair is not a clean label by pixel difference alone. The
+  creator lit each variant differently, so walls and floors differ
+  between Temple and Empty as well as the staging, and the difference
+  traced every wall. A label from a pair needs the lighting change taken
+  out first, or pairs that differ only in staging.
+- Removal could not be judged: given that noisy mask, LaMa smeared the
+  walls it covered. Removal wants re-testing once a clean mask exists.
+- The library holds more structure than variants: overlay layers (roofs,
+  canopies), day and night versions of one map, tree variants, and
+  Dungeondraft exports carrying walls and doors.
