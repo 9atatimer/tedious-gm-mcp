@@ -47,12 +47,12 @@ first because map generation lives here.
 - The shadow a piece of staging casts goes with it: the terrain that comes
   back has no shadow where the piece stood.
 - It is wanted first for ComfyUI's maps, and for pre-made interior maps.
+- Doors are take-it-or-leave-it. Moving or removing a door is a
+  medium-to-advanced manipulation: welcome if the split gives it
+  naturally, not required if it does not, and something to improve later.
 
 **Still open:**
 
-- Doors. The sketch bakes doors into terrain, yet a door ComfyUI put in
-  the wrong place is one of the things the owner wants to remove or move.
-  Whether a door is terrain, staging, or a third kind is not decided.
 - Where this lives: in this repo, beside `generate-map`, or a home of its
   own.
 - Whether staging pieces come back as tokens, tiles, or plain images the
