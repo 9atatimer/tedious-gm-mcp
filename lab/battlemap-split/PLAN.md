@@ -23,6 +23,24 @@ Two corpora from the one library, in this order:
 E3 to E5 decide what the dd2vtt labels are worth; both corpora depend on
 that answer.
 
+## Approach (owner, 2026-12-10)
+
+- **One eraser.** A pretrained image model with a LoRA tuned to erase
+  staging: a dressed map in, the same map without its staging out,
+  shadows included.
+- **Staging from the difference.** The staging pieces are recovered from
+  the difference between input and output, cleaned up; coarse cutouts
+  are enough.
+- **Training data with known answers.** Maps that are unstaged, or staged
+  precisely enough that we know which pixels are staging: human-made
+  empty rooms with real prop images pasted on (with shadows), and the
+  sellers' own empty/dressed variants.
+- **Three piles.** Training (large); validation (small, same artists,
+  checked while training); test (small, never trained on: artists the
+  model never saw, plus real empty/dressed variant sets).
+- The two-stage route (find a mask, then LaMa) is the fallback; the same
+  data trains it.
+
 ## Ground rules
 
 - **The bar is human-made maps.** The owner's library of bought maps is
@@ -75,7 +93,10 @@ likely staging, with exact shapes -- for free.
 
 ## TODO
 
-- **E4b -- where can a staging label come from?** E4 showed dd2vtt
+- **E4b -- is there a prop source?** First step of the approved approach:
+  find prop images with transparent backgrounds (asset packs) and
+  human-made empty rooms in the library. Earlier framing, kept for
+  context -- where can a staging label come from? E4 showed dd2vtt
   carries no staging. Candidates: variant pairs with the lighting change
   taken out (E6); props composited onto human-made empty maps, with
   shadows, as the sketch proposes but on human terrain; Dungeondraft asset
