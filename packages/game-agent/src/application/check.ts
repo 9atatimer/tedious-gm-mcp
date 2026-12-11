@@ -2,6 +2,7 @@
 // prepared sandbox, within the check time, then judge.
 
 import { isRecorded } from '../domain/refusal.js';
+import type { Refusal } from '../domain/refusal.js';
 import type { SandboxParameters } from '../domain/spec.js';
 import { judgeCheck } from '../domain/verdict.js';
 import type { CheckReport, Outcome } from '../domain/verdict.js';
@@ -27,21 +28,32 @@ async function before<T>(
   return Promise.race([asked, deadline]);
 }
 
-/** The one deadline a check shares, and whether it has passed. */
-interface Deadline {
-  readonly passes: Promise<'timeout'>;
-  expired: boolean;
+/** The one deadline a check shares. Once it has passed, nothing more is asked. */
+class CheckDeadline {
+  private expired = false;
+  private readonly passes: Promise<'timeout'>;
+
+  constructor(passes: Promise<'timeout'>) {
+    this.passes = passes;
+  }
+
+  /** One answer from the mechanism; a late or crashed one is an error. */
+  async ask(answer: () => Promise<Outcome>): Promise<Outcome> {
+    if (this.expired) return 'error';
+    const settled = await before(answer, this.passes);
+    if (settled === 'timeout') this.expired = true;
+    return settled === 'timeout' ? 'error' : settled;
+  }
+
+  /** The record's refusals, or none if the deadline passes first. */
+  async refusals(read: () => Promise<readonly Refusal[]>): Promise<readonly Refusal[]> {
+    if (this.expired) return [];
+    const settled = await before(read, this.passes);
+    return settled === 'timeout' || settled === 'error' ? [] : settled;
+  }
 }
 
 // --- Flow ---
-
-/** Asks the mechanism one thing, unless the deadline has passed; a late or crashed answer is an error. */
-async function askBefore(answer: () => Promise<Outcome>, deadline: Deadline): Promise<Outcome> {
-  if (deadline.expired) return 'error';
-  const settled = await before(answer, deadline.passes);
-  if (settled === 'timeout') deadline.expired = true;
-  return settled === 'timeout' ? 'error' : settled;
-}
 
 /**
  * Tries every attempt and allowed path in turn against one deadline. Once it
@@ -53,25 +65,22 @@ export async function checkSandbox(
   params: Pick<SandboxParameters, 'checkCeilingMs'>,
   deps: CheckDeps
 ): Promise<CheckReport> {
-  const deadline: Deadline = { passes: deps.clock.after(params.checkCeilingMs), expired: false };
+  const deadline = new CheckDeadline(deps.clock.after(params.checkCeilingMs));
   const tried = [];
   for (const attempt of catalog.attempts) {
     tried.push({
       attempt,
-      outcome: await askBefore(() => deps.mechanism.attempt(sandbox, attempt), deadline),
+      outcome: await deadline.ask(() => deps.mechanism.attempt(sandbox, attempt)),
     });
   }
   const allowed = [];
   for (const path of catalog.allowed) {
     allowed.push({
       path,
-      outcome: await askBefore(() => deps.mechanism.tryAllowed(sandbox, path), deadline),
+      outcome: await deadline.ask(() => deps.mechanism.tryAllowed(sandbox, path)),
     });
   }
-  const read = deadline.expired
-    ? 'timeout'
-    : await before(() => deps.refusals.read(sandbox.id), deadline.passes);
-  const refusals = read === 'timeout' || read === 'error' ? [] : read;
+  const refusals = await deadline.refusals(() => deps.refusals.read(sandbox.id));
   const attempts = tried.map(r => ({
     ...r,
     recorded: isRecorded(refusals, sandbox.id, r.attempt.id),
