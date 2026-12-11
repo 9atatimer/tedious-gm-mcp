@@ -146,16 +146,15 @@ likely staging, with exact shapes -- for free.
 
 ## TODO
 
-- **E9 -- five test maps with a perfect answer key.** The owner builds
-  five maps in Dungeondraft (built-in assets plus the Forgotten Adventures
-  Starter Pack v3.0); we write an empty twin of each `.dungeondraft_map`
-  (objects removed, walls, floors, water and lights untouched); the owner
-  exports each twin as a plain image without grid, and each dressed map
-  as Universal VTT too. Answer key: each prop's footprint from its
-  texture and transform, the dressed-minus-empty difference (lighting is
-  identical), and the walls from the export. A category list decides which
-  object textures are staging and which are features (pillars, trees,
-  rocks, stairs).
+- **E9 -- five test maps with a perfect answer key (one of five done).**
+  The pipeline works; the material is the gap. Next, owner's choice:
+  stage our own maps (a script places built-in and Forgotten Adventures
+  props on empty floor plans; exact answer key, little art variety), or
+  fetch the free community packs the four big artist maps need
+  (Cassestereo Overhaul covers 32% of their props, Birdies Expansion 10%,
+  Skront's Wooden Stuff and Caves and Cliffs about 10% more). Open bug:
+  the mod's prop-box dump reads the level before Dungeondraft switches to
+  the saved one (Hill of Sorcery levels all dumped 15 boxes).
 - **E10 -- the bake-off.** Every candidate run on the five maps and
   scored apart: isolation (staging found, wrongly taken, any feature
   touched = out), in-fill given the true mask (error against the empty
@@ -226,6 +225,31 @@ likely staging, with exact shapes -- for free.
   **features** label (walls, doors, windows, sight-blocking pillars) and
   no staging label. That is still half the job: it marks what the
   removal must never touch.
+- **E9, 2026-12-10 -- the twin-export pipeline.** How it runs, end to
+  end (details and every misstep in `LOG.md`):
+  - `dd/make_twins.py` writes a dressed and an empty twin of a
+    `.dungeondraft_map` (pack objects removed from both, staging removed
+    from the empty one, pack manifest emptied, pack floors/paths/lights
+    pointed at default textures, optional level), plus a staging manifest.
+  - `dd/make_queue.py` queues the twins; the driver mod (`dd/mod/`,
+    enabled once from Dungeondraft's Mods panel, folder
+    `~/.local/share/battlemap-split/dd-mods`) opens each, turns the grid
+    off, dumps prop boxes, exports a PNG at 100 px per cell, and opens the
+    next. Opening the first map is the only GUI step.
+  - `e9_truth.py` makes the answer key: staging mask from the twin
+    difference, wall mask from the map's wall polylines.
+    Results: Nalavara's Dungeon is a faithful pair (4800x5200, 8.8% of
+    pixels differ, walls exact, 1.5% of staging touches a wall). Hill of
+    Sorcery is not usable: built mostly from packs we lack, it no longer
+    looks like the artist's map, and its twins differ by 0.67%.
+    Findings that shape the bake-off:
+  - Dungeondraft re-randomises floor detail on every render, so the
+    staging mask must be the difference gated by prop boxes, and in-fill
+    must be scored with a texture-tolerant measure, not per-pixel error.
+  - The Universal VTT export does not work from a mod (`Start(3, ...)`
+    writes only an image; `ExportForVTT` returns nothing useful); walls
+    come from the map JSON instead.
+  - A modal dialog (missing packs) stops mods' per-frame updates.
 - **E9a, 2026-12-10 -- what Dungeondraft gives us.** Dungeondraft 1.2.0
   is installed, unused (no maps, no packs active). Asset packs on disk:
   `FA_Starter_Pack_v3.0` and `CH-Forest-Demo` (Downloads), four "A Day
