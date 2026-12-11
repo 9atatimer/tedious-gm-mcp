@@ -221,3 +221,11 @@ doing, mistakes included.
   Personal Assets, all Gnome Factory packs, vanillaplus. Lonely
   Lighthouse and Deep Mine cost EUR 2 each (owner's call). Work stays
   paused at the owner's word; nothing imported into Dungeondraft yet.
+- The fork then fetched Cassestereo Overhaul, free on the creator's Patreon
+  (`Cassastereo-Core-Overhaul.dungeondraft_pack`). The maps call it
+  JMdKovHe; the pack's ID is lgu0kWrq, with the same relative paths for
+  all 322 textures the maps use, so `make_twins.py` must remap it too. The
+  maps' manifests also list "vanillaplus" under lgu0kWrq; leave those
+  references unresolved. Coverage with both remaps, per the fork:
+  Divinity2Island 52%, FactorusWorkshop 40%, GoblinCamp 76%,
+  HarborofLindon 53%, HillofSorcery 28%. Still paused.
