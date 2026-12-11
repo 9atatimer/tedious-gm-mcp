@@ -146,6 +146,27 @@ likely staging, with exact shapes -- for free.
 
 ## TODO
 
+- **E9 -- five test maps with a perfect answer key.** The owner builds
+  five maps in Dungeondraft (built-in assets plus the Forgotten Adventures
+  Starter Pack v3.0); we write an empty twin of each `.dungeondraft_map`
+  (objects removed, walls, floors, water and lights untouched); the owner
+  exports each twin as a plain image without grid, and each dressed map
+  as Universal VTT too. Answer key: each prop's footprint from its
+  texture and transform, the dressed-minus-empty difference (lighting is
+  identical), and the walls from the export. A category list decides which
+  object textures are staging and which are features (pillars, trees,
+  rocks, stairs).
+- **E10 -- the bake-off.** Every candidate run on the five maps and
+  scored apart: isolation (staging found, wrongly taken, any feature
+  touched = out), in-fill given the true mask (error against the empty
+  twin), recomposition (must be exact), run time on the M1 Max, licence,
+  whether it can take a LoRA later. Candidates: text-prompted detection +
+  SAM (baseline); SAM automatic masks filtered by the walls; a vision LLM
+  pointing at props + SAM; frozen DINOv2 + small head; classic texture and
+  shadow analysis; instruction-based image editors, props from the
+  difference; object-removal models (OmniEraser, RORem, licences first).
+  In-fill: LaMa, a diffusion inpainter, PatchMatch. One or two artist
+  variant pairs (SpiderCave) as a by-eye sanity check.
 - **E4b -- is there a prop source?** First step of the approved approach:
   find prop images with transparent backgrounds (asset packs) and
   human-made empty rooms in the library. Earlier framing, kept for
@@ -205,5 +226,15 @@ likely staging, with exact shapes -- for free.
   **features** label (walls, doors, windows, sight-blocking pillars) and
   no staging label. That is still half the job: it marks what the
   removal must never touch.
+- **E9a, 2026-12-10 -- what Dungeondraft gives us.** Dungeondraft 1.2.0
+  is installed, unused (no maps, no packs active). Asset packs on disk:
+  `FA_Starter_Pack_v3.0` and `CH-Forest-Demo` (Downloads), four "A Day
+  At" modern packs (Dropbox). One source map in the library
+  (`004 OrcCamp/.../NalavarasDungeon.dungeondraft_map`) needs 23 packs we
+  lack. The `.dungeondraft_map` format is JSON: `world.levels.<n>` holds
+  `layers`, `walls`, `portals`, `materials`, `paths`, `lights` and
+  `objects`; each object has `position`, `rotation`, `scale`, `mirror`,
+  `texture` (e.g. `res://textures/objects/supplies/sacks/sack_06.png`),
+  `layer` and `shadow`. Nalavara's level 0 has 563 objects.
 - **E0, 2026-12-10 -- count the material.** About 410 distinct dd2vtt
   maps; see The material.
