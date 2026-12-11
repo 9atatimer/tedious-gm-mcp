@@ -146,7 +146,11 @@ likely staging, with exact shapes -- for free.
 
 ## TODO
 
-- **E9 -- five test maps with a perfect answer key (one of five done).**
+- **E9 -- five test maps with a perfect answer key (five done, one art
+  style).** Nalavara plus four dressings of its floor plan (`restage.py`);
+  keys built (`e9_truth.py`, `texture_sizes.py`). Still wanted for art
+  variety: the four big artist maps, once their community packs are
+  installed (owner approved downloads, 2026-12-11).
   The pipeline works; the material is the gap. Next, owner's choice:
   stage our own maps (a script places built-in and Forgotten Adventures
   props on empty floor plans; exact answer key, little art variety), or

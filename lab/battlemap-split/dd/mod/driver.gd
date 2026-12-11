@@ -84,10 +84,13 @@ func dump_props(path):
 	var out = []
 	var level = Global.World.GetCurrentLevel()
 	for prop in level.Objects.get_children():
-		var r = prop.get("Rect")
-		if r == null:
+		# Prop.Rect came back zero-sized (2026-12-10); use the sprite's own
+		# rect through the sprite's global transform.
+		var spr = prop.get("Sprite")
+		if spr == null:
 			continue
-		var t = prop.global_transform
+		var r = spr.get_rect()
+		var t = spr.global_transform
 		var pts = []
 		for c in [r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]:
 			var g = t.xform(c)

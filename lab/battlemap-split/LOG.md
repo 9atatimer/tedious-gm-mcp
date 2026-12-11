@@ -135,3 +135,33 @@ doing, mistakes included.
   differ, and with every pack path replaced by one default path texture
   the map no longer looks like the artist's. Not usable as a test map.
   Of six source maps, only Nalavara is a faithful, usable pair.
+
+## 2026-12-11
+
+- Owner chose (by "proceed") the recommendation: stage our own maps now,
+  community packs later; then gave blanket permission to use any Dropbox
+  maps and to download and install any Dungeondraft assets, as long as
+  Dropbox is not changed. Dropbox has only ever been read.
+- `dd/pck_index.py` lists a Godot pack; Dungeondraft.pck holds 1,792
+  built-in prop textures. Forgotten Adventures Starter v3 holds 323 more
+  (not installed yet: it would need the Assets panel).
+- `dd/restage.py`: keep the artist's staging positions, swap each texture
+  for a random one of the same category, new rotation and mirror, drop
+  20%, duplicate 15% nearby. Four dressings of Nalavara (seeds 1-4), 383
+  to 407 staging objects each. `dd/make_queue.py` writes the mod's queue.
+- The mod's prop boxes were zero-sized: `Prop.Rect` and the Sprite's
+  `get_rect()` both came back as the prop's position (two exports spent
+  finding that). Replaced with `dd/texture_sizes.py`, which reads each
+  texture's pixel size from the `.stex` headers in Dungeondraft.pck;
+  `e9_truth.py` now builds each box from size, scale, rotation and
+  position (textures are drawn at 256 px per cell, one pixel per world
+  unit).
+- **Bug, mine:** both `e9_truth.py` and `restage.py` parsed
+  `Vector2( x, y )` with a regex that took the "2" of "Vector2" as x. The
+  gate came out as garbage and every duplicated prop in the four
+  dressings landed in the wrong place. Fixed (parse after "("),
+  regenerated the dressings, re-exported (about 40 s), rebuilt the keys.
+- Five test maps with answer keys now: Nalavara (artist) and Nalavara S1-S4
+  (ours). Staging 7.1-8.6% of each map after gating (raw difference
+  8.2-9.7%: the gate removes about one point of floor noise). Staging
+  touching walls: 1.3-2.1% of wall pixels.

@@ -4,7 +4,10 @@ Inputs: <name>.dressed.png, <name>.empty.png (Dungeondraft exports, same lightin
         and <name>.dressed.dungeondraft_map (for the walls).
 Outputs, beside the PNGs:
   <name>.staging-mask.png  white where dressed differs from empty (the staging,
-                           shadows included), cleaned of single-pixel noise
+                           shadows included), only inside staging props' boxes
+                           widened for shadows: Dungeondraft re-randomises
+                           floor detail on every render, so the raw difference
+                           also marks floor noise away from any prop
   <name>.wall-mask.png     white along every wall polyline, widened to the drawn wall
   <name>.truth.json        sizes, fractions, overlap of staging with walls
 Usage: e9_truth.py <out_dir> <maps_dir> <name> <ppi>
@@ -23,6 +26,7 @@ REPO = Path(__file__).resolve().parents[2]
 WORLD_UNITS_PER_CELL = 256  # Dungeondraft world units per grid cell
 DIFF_THRESHOLD = 6          # max channel difference counted as a change
 WALL_WIDTH_CELLS = 0.25     # drawn wall thickness, in grid cells (eyeballed)
+SHADOW_PAD_CELLS = 0.2      # how far past a prop's box its shadow may reach
 
 
 def walls(map_path: Path, scale: float):
@@ -32,6 +36,30 @@ def walls(map_path: Path, scale: float):
         nums = [float(n) for n in re.findall(r"-?\d+(?:\.\d+)?", w["points"].split("(", 1)[1])]
         pts = np.array(nums, np.float32).reshape(-1, 2) * scale
         yield pts.astype(np.int32), w.get("loop") == "True"
+
+
+def staging_boxes(maps_dir: Path, name: str, sizes: dict, scale: float, shape) -> np.ndarray:
+    """Union of every staging prop's drawn rectangle, from the staging manifest.
+
+    The mod's Prop.Rect and Sprite rect came back zero-sized (2026-12-10), so
+    each box is the texture's pixel size (texture_sizes.py; Dungeondraft draws
+    textures at 256 px per cell, one pixel per world unit) scaled, rotated and
+    centred on the prop's position.
+    """
+    gate = np.zeros(shape, np.uint8)
+    manifest = json.load(open(maps_dir / f"{name}.staging.json"))["staging"]
+    for o in manifest:
+        size = sizes.get(o["texture"])
+        if size is None:
+            continue
+        x, y = (float(n) for n in re.findall(r"-?\d+(?:\.\d+)?", o["position"].split("(", 1)[1])[:2])
+        sx, sy = (float(n) for n in re.findall(r"-?\d+(?:\.\d+)?", o.get("scale", "Vector2( 1, 1 )").split("(", 1)[1])[:2])
+        w, h = size[0] * abs(sx), size[1] * abs(sy)
+        c, s_ = np.cos(float(o["rotation"])), np.sin(float(o["rotation"]))
+        corners = [(-w / 2, -h / 2), (w / 2, -h / 2), (w / 2, h / 2), (-w / 2, h / 2)]
+        pts = np.array([(x + c * u - s_ * v, y + s_ * u + c * v) for u, v in corners], np.float32) * scale
+        cv2.fillPoly(gate, [pts.astype(np.int32)], 1)
+    return gate
 
 
 def main(out_dir: str, maps_dir: str, name: str, ppi: str) -> None:
@@ -44,6 +72,13 @@ def main(out_dir: str, maps_dir: str, name: str, ppi: str) -> None:
     mask = (diff > DIFF_THRESHOLD).astype(np.uint8)
     mask = cv2.morphologyEx(mask, cv2.MORPH_OPEN, np.ones((2, 2), np.uint8))
     scale = int(ppi) / WORLD_UNITS_PER_CELL
+    sizes = json.load(open(out.parent / "texture-sizes.json"))
+    gate = staging_boxes(Path(maps_dir), name, sizes, scale, mask.shape)
+    raw_frac = float(mask.mean())
+    if gate.any():
+        pad = max(1, int(SHADOW_PAD_CELLS * int(ppi)))
+        gate = cv2.dilate(gate, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * pad + 1, 2 * pad + 1)))
+        mask &= gate
     wall = np.zeros(mask.shape, np.uint8)
     width = max(2, int(WALL_WIDTH_CELLS * int(ppi)))
     for pts, loop in walls(Path(maps_dir) / f"{name}.dressed.dungeondraft_map", scale):
@@ -53,6 +88,8 @@ def main(out_dir: str, maps_dir: str, name: str, ppi: str) -> None:
     truth = {
         "size": [int(mask.shape[1]), int(mask.shape[0])],
         "staging_frac": round(float(mask.mean()), 4),
+        "raw_diff_frac": round(raw_frac, 4),
+        "gated": bool(gate.any()),
         "wall_frac": round(float(wall.mean()), 4),
         "staging_on_walls_frac": round(float((mask & wall).sum() / max(wall.sum(), 1)), 4),
         "diff_threshold": DIFF_THRESHOLD,
