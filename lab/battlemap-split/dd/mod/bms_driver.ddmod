@@ -1,0 +1,8 @@
+{
+	"name": "BMS Export Driver",
+	"unique_id": "tedious.bms_export_driver",
+	"version": "0.1.0",
+	"author": "tedious",
+	"description": "Lab tool: works through a queue of maps, exporting each as PNG and Universal VTT, and logs progress. Reads ~/.local/share/battlemap-split/e9/queue.json.",
+	"dd_version": "1.1.0.6"
+}

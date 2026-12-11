@@ -1,0 +1,20 @@
+{
+  "_doc": "Dungeondraft default-asset categories (res://textures/objects/<a>/<b>/...). A prop is staging unless its category matches a feature prefix. Draft, 2026-12-10; the owner adjusts.",
+  "feature_prefixes": [
+    "structures/",
+    "environment",
+    "vegetation/trees",
+    "vegetation/roots",
+    "vegetation/vines",
+    "vegetation/grass",
+    "vegetation/shrubs",
+    "vegetation/thorns",
+    "vegetation/mushrooms",
+    "clutter/boulders",
+    "clutter/cavern",
+    "clutter/water",
+    "decor/wall",
+    "infrastructure/"
+  ],
+  "unknown_pack_objects": "dropped from both twins, so both renders agree"
+}
