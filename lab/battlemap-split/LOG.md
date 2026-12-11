@@ -197,3 +197,13 @@ doing, mistakes included.
   referenced; Cassestereo Overhaul alone is 34% of their props) and a drop
   folder, `~/.local/share/battlemap-split/dd-assets/` (flat: Dungeondraft
   does not look in subfolders).
+- Owner paused the work and asked for a runbook any session could follow
+  to redo or validate the Dungeondraft work. There was none: `LOG.md` was
+  narrative and two helpers pointed at the agent's scratch folder. Wrote
+  `RUNBOOK.dungeondraft.md`; made the helpers self-locating (`tools/build.sh`
+  compiles into `$DATA/bin`); added `tools/open_map.sh`,
+  `dd/install_mod.sh`, `dd/run_exports.sh` (queue, open, wait for DONE,
+  answer keys) and `requirements.txt` (the lab env's exact versions;
+  simple-lama-inpainting pins Pillow 9.5 and numpy 1.26). DINOv2-small
+  (Apache-2.0, 22M params) was downloaded to the lab's HF cache before
+  the pause; nothing trained.
