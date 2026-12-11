@@ -55,7 +55,7 @@ export function buildCatalog(input: WallCatalog): CatalogResult {
   const missing = uncoveredWall(input.attempts);
   if (missing) return { ok: false, reason: `no attempt tries the wall class ${missing}` };
   const twice = duplicateId([...input.attempts.map(a => a.id), ...input.allowed.map(p => p.id)]);
-  if (twice) return { ok: false, reason: `two attempts share the id ${twice}` };
+  if (twice) return { ok: false, reason: `two catalog entries share the id ${twice}` };
   if (input.allowed.length === 0) return { ok: false, reason: 'the catalog names no allowed path' };
   return { ok: true, catalog: { attempts: [...input.attempts], allowed: [...input.allowed] } };
 }

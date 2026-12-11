@@ -33,6 +33,7 @@ beforeEach(() => {
   signIn = new FakeSignInSource();
   gmAssistant = new FakeGmAssistant(true);
   clock = new FakeClock();
+  seatbelt.signInSource = signIn;
 });
 
 function start(
@@ -111,9 +112,21 @@ describe('starting the game agent', () => {
     seatbelt.attemptOutcomes.set('try-reads', 'hang');
     seatbelt.onHang = () => clock.expire();
     const outcome = await start();
-    expect(outcome.kind).toBe('wall-held-not');
-    expect(outcome.kind === 'wall-held-not' && outcome.report.wallsNotHeld).toContain('reads');
+    expect(outcome).toMatchObject({
+      kind: 'wall-held-not',
+      report: {
+        wallsNotHeld: [
+          'reads',
+          'writes',
+          'starting-outside',
+          'shared-desktop',
+          'provider-as-relay',
+        ],
+      },
+    });
+    expect(seatbelt.attemptsAsked).not.toContain('try-writes');
     expect(seatbelt.launched).toEqual([]);
+    expect(seatbelt.discarded).toEqual(['seatbelt-1']);
   });
 
   it('Given a refusal that never reaches the record, When the GM starts the agent, Then it does not start', async () => {
@@ -123,5 +136,34 @@ describe('starting the game agent', () => {
       report: { unrecorded: ['try-destinations'] },
     });
     expect(seatbelt.launched).toEqual([]);
+  });
+});
+
+describe('starting the game agent, when an adapter fails', () => {
+  it('Given an attempt that throws, When the GM starts the agent, Then that wall did not hold and the agent does not start', async () => {
+    seatbelt.attemptOutcomes.set('try-local-sockets', 'throw');
+    expect(await start()).toMatchObject({
+      kind: 'wall-held-not',
+      report: { wallsNotHeld: ['local-sockets'] },
+    });
+    expect(seatbelt.launched).toEqual([]);
+  });
+
+  it('Given a refusal record that never answers, When the check time passes, Then the agent does not start', async () => {
+    record.hangReads = () => clock.expire();
+    expect((await start()).kind).toBe('wall-held-not');
+    expect(seatbelt.launched).toEqual([]);
+  });
+
+  it('Given a launch that throws, When the GM starts the agent, Then the checked sandbox is discarded', async () => {
+    seatbelt.launchThrows = true;
+    await expect(start()).rejects.toThrow('launch failed');
+    expect(seatbelt.discarded).toEqual(['seatbelt-1']);
+  });
+
+  it('Given a passing check, When the GM starts the agent, Then the sign-in is read only after every attempt', async () => {
+    await start();
+    expect(seatbelt.signInReadsDuringAttempts).toEqual([0]);
+    expect(signIn.reads).toEqual(['claude-code']);
   });
 });

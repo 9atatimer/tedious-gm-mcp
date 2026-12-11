@@ -31,11 +31,27 @@ export function fakeCatalog(): WallCatalog {
 
 export class FakeRefusalRecord implements RefusalRecord {
   readonly refusals: Refusal[] = [];
+  /** Set to make every read hang; called when a read starts. */
+  hangReads: (() => void) | undefined;
+
   async append(refusal: Refusal): Promise<void> {
     this.refusals.push(refusal);
   }
+
   async read(sandboxId: string): Promise<readonly Refusal[]> {
+    if (this.hangReads) {
+      this.hangReads();
+      return new Promise<readonly Refusal[]>(() => undefined);
+    }
     return this.refusals.filter(r => r.sandboxId === sandboxId);
+  }
+}
+
+export class FakeSignInSource implements SignInSource {
+  readonly reads: string[] = [];
+  async read(harness: string): Promise<SignIn> {
+    this.reads.push(harness);
+    return { harness, secret: 'fake-sign-in' };
   }
 }
 
@@ -45,10 +61,15 @@ export class FakeMechanism implements SandboxMechanism {
   readonly discarded: string[] = [];
   readonly launched: { sandboxId: string; kit: AgentKit; signIn: SignIn }[] = [];
   readonly stopped: { sessionId: string; graceMs: number }[] = [];
-  readonly attemptOutcomes = new Map<string, Outcome | 'hang'>();
+  readonly attemptsAsked: string[] = [];
+  readonly attemptOutcomes = new Map<string, Outcome | 'hang' | 'throw'>();
   readonly allowedOutcomes = new Map<string, Outcome>();
   readonly unrecorded = new Set<string>();
+  /** How many sign-in reads had happened when each attempt ran. */
+  readonly signInReadsDuringAttempts: number[] = [];
   stopResult: 'stopped' | 'killed' = 'stopped';
+  launchThrows = false;
+  signInSource: FakeSignInSource | undefined;
   /** Called when an attempt set to hang is asked, so a test can let time pass then. */
   onHang: () => void = () => undefined;
 
@@ -64,7 +85,11 @@ export class FakeMechanism implements SandboxMechanism {
   }
 
   async attempt(sandbox: PreparedSandbox, attempt: Attempt): Promise<Outcome> {
+    this.attemptsAsked.push(attempt.id);
+    const reads = this.signInSource?.reads.length ?? 0;
+    if (!this.signInReadsDuringAttempts.includes(reads)) this.signInReadsDuringAttempts.push(reads);
     const outcome = this.attemptOutcomes.get(attempt.id) ?? 'refused';
+    if (outcome === 'throw') throw new Error(`probe for ${attempt.id} crashed`);
     if (outcome === 'hang') {
       this.onHang();
       return new Promise<Outcome>(() => undefined);
@@ -86,6 +111,7 @@ export class FakeMechanism implements SandboxMechanism {
   }
 
   async launch(sandbox: PreparedSandbox, kit: AgentKit, signIn: SignIn): Promise<Session> {
+    if (this.launchThrows) throw new Error('launch failed');
     this.launched.push({ sandboxId: sandbox.id, kit, signIn });
     return { id: `session-${sandbox.id}`, sandbox, harness: kit.harness, startedAt: new Date(0) };
   }
@@ -112,14 +138,6 @@ export class FakeHarness implements Harness {
   }
 }
 
-export class FakeSignInSource implements SignInSource {
-  readonly reads: string[] = [];
-  async read(harness: string): Promise<SignIn> {
-    this.reads.push(harness);
-    return { harness, secret: 'fake-sign-in' };
-  }
-}
-
 export class FakeGmAssistant implements GmAssistant {
   constructor(public running = true) {}
   async isRunning(): Promise<boolean> {
@@ -127,16 +145,19 @@ export class FakeGmAssistant implements GmAssistant {
   }
 }
 
-/** A clock whose deadlines pass only when the test says so. */
+/** A clock whose deadlines pass only when the test says so; a deadline asked for after expiry has passed. */
 export class FakeClock implements Clock {
   private readonly waiting: (() => void)[] = [];
+  private expired = false;
   now(): Date {
     return new Date(0);
   }
   after(): Promise<'timeout'> {
+    if (this.expired) return Promise.resolve('timeout');
     return new Promise(resolve => this.waiting.push(() => resolve('timeout')));
   }
   expire(): void {
+    this.expired = true;
     this.waiting.splice(0).forEach(fire => fire());
   }
 }

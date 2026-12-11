@@ -48,13 +48,34 @@ function isWildcard(destination: Destination): boolean {
   return destination.host === '' || destination.host.includes('*');
 }
 
+/** Absolute, with no empty, . or .. segment: what isInside can compare safely. */
+function isNormalAbsolute(path: string): boolean {
+  if (!path.startsWith('/')) return false;
+  if (path === '/') return true;
+  return path
+    .slice(1)
+    .replace(/\/$/, '')
+    .split('/')
+    .every(segment => segment !== '' && segment !== '.' && segment !== '..');
+}
+
 // --- Entry ---
 
 export function buildSpec(params: SandboxParameters, kit: AgentKit): SpecResult {
   if (isWildcard(params.provider))
     return { ok: false, reason: 'the model provider destination is a wildcard' };
+  for (const [what, path] of [
+    ['workspace', params.workspace],
+    ['kit', kit.kitDir],
+  ] as const) {
+    if (!isNormalAbsolute(path))
+      return { ok: false, reason: `the ${what} ${path} is not an absolute, normalised path` };
+  }
   const root = params.forbiddenRoots.find(r => isInside(params.workspace, r));
   if (root) return { ok: false, reason: `the workspace ${params.workspace} is inside ${root}` };
+  const contained = params.forbiddenRoots.find(r => isInside(r, params.workspace));
+  if (contained)
+    return { ok: false, reason: `the workspace ${params.workspace} contains ${contained}` };
   if (isInside(kit.kitDir, params.workspace))
     return { ok: false, reason: `the kit ${kit.kitDir} is inside the workspace` };
   return {

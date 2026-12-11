@@ -51,6 +51,15 @@ describe('judging a check', () => {
     expect(report).toMatchObject({ pass: false, allowedFailed: ['reach-provider'] });
   });
 
+  it('Given a catalog built by hand with no attempts or allowed paths, When judged, Then every wall class and the allowed paths fail', () => {
+    const report = judgeCheck({ attempts: [], allowed: [] }, { attempts: [], allowed: [] });
+    expect(report).toMatchObject({
+      pass: false,
+      wallsNotHeld: [...WALL_CLASSES],
+      allowedFailed: ['no allowed path'],
+    });
+  });
+
   it('Given a refusal missing from the record, When judged, Then it fails naming the attempt', () => {
     const attempts = allRefused.map(r =>
       r.attempt.wall === 'destinations' ? { ...r, recorded: false } : r

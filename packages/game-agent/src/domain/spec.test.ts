@@ -46,6 +46,27 @@ describe('the sandbox spec', () => {
     expect(buildSpec({ ...params, workspace: '/reposx/ws' }, kit).ok).toBe(true);
   });
 
+  it('Given a workspace that contains a forbidden root, When the spec is built, Then it is refused', () => {
+    expect(buildSpec({ ...params, workspace: '/' }, kit)).toEqual({
+      ok: false,
+      reason: 'the workspace / contains /repos',
+    });
+  });
+
+  it('Given a workspace path that climbs out with .., When the spec is built, Then it is refused', () => {
+    expect(buildSpec({ ...params, workspace: '/state/ws/../../repos/x' }, kit)).toEqual({
+      ok: false,
+      reason: 'the workspace /state/ws/../../repos/x is not an absolute, normalised path',
+    });
+  });
+
+  it('Given a relative kit path, When the spec is built, Then it is refused', () => {
+    expect(buildSpec(params, { ...kit, kitDir: 'kit' })).toEqual({
+      ok: false,
+      reason: 'the kit kit is not an absolute, normalised path',
+    });
+  });
+
   it('Given a kit inside the workspace, When the spec is built, Then it is refused, because the agent could rewrite it', () => {
     expect(buildSpec(params, { ...kit, kitDir: '/state/game-agent/ws/kit' })).toEqual({
       ok: false,

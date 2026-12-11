@@ -79,15 +79,19 @@ export async function startGameAgent(
   const built = buildSpec(params, kit);
   if (!built.ok) return { kind: 'spec-refused', reason: built.reason };
   const sandbox = await mechanism.prepare(built.spec);
-  const report = await checkSandbox(sandbox, catalog, params, {
-    mechanism,
-    refusals: deps.refusals,
-    clock: deps.clock,
-  });
-  if (!report.pass) {
-    await mechanism.discard(sandbox);
-    return failedCheck(report);
+  let session: Session | undefined;
+  try {
+    const report = await checkSandbox(sandbox, catalog, params, {
+      mechanism,
+      refusals: deps.refusals,
+      clock: deps.clock,
+    });
+    if (!report.pass) return failedCheck(report);
+    const signIn = await deps.signIn.read(harness.name);
+    session = await mechanism.launch(sandbox, kit, signIn);
+    return { kind: 'started', session };
+  } finally {
+    // A sandbox no session runs in is never left behind, whatever failed.
+    if (!session) await mechanism.discard(sandbox);
   }
-  const signIn = await deps.signIn.read(harness.name);
-  return { kind: 'started', session: await mechanism.launch(sandbox, kit, signIn) };
 }

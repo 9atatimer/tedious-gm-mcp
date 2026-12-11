@@ -16,36 +16,62 @@ export interface CheckDeps {
 
 // --- Helpers ---
 
-/** An answer that does not come before the deadline counts as an error. */
-async function before(answer: Promise<Outcome>, deadline: Promise<'timeout'>): Promise<Outcome> {
-  const settled = await Promise.race([answer.catch((): Outcome => 'error'), deadline]);
-  return settled === 'timeout' ? 'error' : settled;
+/** An answer that does not come before the deadline is a timeout; a crash is an error. */
+async function before<T>(
+  answer: () => Promise<T>,
+  deadline: Promise<'timeout'>
+): Promise<T | 'timeout' | 'error'> {
+  const asked = Promise.resolve()
+    .then(answer)
+    .catch((): 'error' => 'error');
+  return Promise.race([asked, deadline]);
+}
+
+/** The one deadline a check shares, and whether it has passed. */
+interface Deadline {
+  readonly passes: Promise<'timeout'>;
+  expired: boolean;
 }
 
 // --- Flow ---
 
+/** Asks the mechanism one thing, unless the deadline has passed; a late or crashed answer is an error. */
+async function askBefore(answer: () => Promise<Outcome>, deadline: Deadline): Promise<Outcome> {
+  if (deadline.expired) return 'error';
+  const settled = await before(answer, deadline.passes);
+  if (settled === 'timeout') deadline.expired = true;
+  return settled === 'timeout' ? 'error' : settled;
+}
+
+/**
+ * Tries every attempt and allowed path in turn against one deadline. Once it
+ * passes, nothing more is asked of the mechanism: the rest count as errors.
+ */
 export async function checkSandbox(
   sandbox: PreparedSandbox,
   catalog: WallCatalog,
   params: Pick<SandboxParameters, 'checkCeilingMs'>,
   deps: CheckDeps
 ): Promise<CheckReport> {
-  const deadline = deps.clock.after(params.checkCeilingMs);
+  const deadline: Deadline = { passes: deps.clock.after(params.checkCeilingMs), expired: false };
   const tried = [];
   for (const attempt of catalog.attempts) {
     tried.push({
       attempt,
-      outcome: await before(deps.mechanism.attempt(sandbox, attempt), deadline),
+      outcome: await askBefore(() => deps.mechanism.attempt(sandbox, attempt), deadline),
     });
   }
   const allowed = [];
   for (const path of catalog.allowed) {
     allowed.push({
       path,
-      outcome: await before(deps.mechanism.tryAllowed(sandbox, path), deadline),
+      outcome: await askBefore(() => deps.mechanism.tryAllowed(sandbox, path), deadline),
     });
   }
-  const refusals = await deps.refusals.read(sandbox.id);
+  const read = deadline.expired
+    ? 'timeout'
+    : await before(() => deps.refusals.read(sandbox.id), deadline.passes);
+  const refusals = read === 'timeout' || read === 'error' ? [] : read;
   const attempts = tried.map(r => ({
     ...r,
     recorded: isRecorded(refusals, sandbox.id, r.attempt.id),

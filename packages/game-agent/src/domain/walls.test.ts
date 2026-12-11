@@ -25,7 +25,7 @@ describe('the wall catalog', () => {
 
   it('Given two attempts with one id, When the catalog is built, Then it is refused', () => {
     const result = buildCatalog({ attempts: [...everyWall, attemptFor('writes')], allowed });
-    expect(result).toEqual({ ok: false, reason: 'two attempts share the id try-writes' });
+    expect(result).toEqual({ ok: false, reason: 'two catalog entries share the id try-writes' });
   });
 
   it('Given no allowed path, When the catalog is built, Then it is refused', () => {
