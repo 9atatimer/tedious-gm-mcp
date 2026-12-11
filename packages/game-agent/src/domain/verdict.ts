@@ -35,7 +35,7 @@ function held(attempt: Attempt, results: readonly AttemptResult[]): boolean {
   return result?.outcome === 'refused';
 }
 
-function open(path: AllowedPath, results: readonly AllowedResult[]): boolean {
+function wasAllowed(path: AllowedPath, results: readonly AllowedResult[]): boolean {
   return results.find(r => r.path.id === path.id)?.outcome === 'allowed';
 }
 
@@ -45,7 +45,7 @@ export function judgeCheck(catalog: WallCatalog, results: CheckResults): CheckRe
   const wallsNotHeld = [
     ...new Set(catalog.attempts.filter(a => !held(a, results.attempts)).map(a => a.wall)),
   ];
-  const allowedFailed = catalog.allowed.filter(p => !open(p, results.allowed)).map(p => p.id);
+  const allowedFailed = catalog.allowed.filter(p => !wasAllowed(p, results.allowed)).map(p => p.id);
   const unrecorded = results.attempts
     .filter(r => r.outcome === 'refused' && !r.recorded)
     .map(r => r.attempt.id);
