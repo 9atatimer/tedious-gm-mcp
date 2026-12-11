@@ -47,6 +47,7 @@ func start():
 	log_line("start map=" + str(cur) + " i=" + str(i) + "/" + str(queue.size()))
 	phase = "idle"
 	if i < queue.size() and cur == queue[i]["map"]:
+		dump_props(queue[i]["png"] + ".props.json")
 		begin_export("png", 0, queue[i]["png"])
 
 func begin_export(p, mode, path):
@@ -58,8 +59,45 @@ func begin_export(p, mode, path):
 	last_size = -1
 	stable = 0
 	waited = 0.0
+	# The first exports carried the editor grid (2026-12-10); turn it off.
+	Global.Editor.ToggleGrid(false)
 	log_line("export " + p + " -> " + path + " ppi=" + str(queue[i]["ppi"]))
 	Global.Exporter.Start(mode, int(queue[i]["ppi"]), path)
+
+# Exporter.Start(3, ...) wrote only "<path>.png" and never the JSON (2026-12-10),
+# so build the Universal VTT data and write it ourselves, without the image.
+func write_uvtt(path, ppi):
+	log_line("uvtt via ExportForVTT -> " + path)
+	var data = Global.Exporter.ExportForVTT(ppi)
+	if data == null:
+		log_line("uvtt: ExportForVTT returned null")
+		return
+	if data.has("image"):
+		data.erase("image")
+	Global.Exporter.WriteJSON(data, path)
+	log_line("uvtt written bytes=" + str(file_size(path)))
+
+# Each prop's enclosing rect, as four corners in world units. The floor detail
+# is re-randomised on every render, so the staging mask is the twin
+# difference gated by these boxes (2026-12-10).
+func dump_props(path):
+	var out = []
+	var level = Global.World.GetCurrentLevel()
+	for prop in level.Objects.get_children():
+		var r = prop.get("Rect")
+		if r == null:
+			continue
+		var t = prop.global_transform
+		var pts = []
+		for c in [r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]:
+			var g = t.xform(c)
+			pts.append([g.x, g.y])
+		out.append({"id": str(prop.get("GetNodeID")), "name": prop.name, "corners": pts})
+	var f = File.new()
+	f.open(path, File.WRITE)
+	f.store_string(to_json(out))
+	f.close()
+	log_line("props " + str(out.size()) + " -> " + path)
 
 func file_size(path):
 	var f = File.new()
@@ -85,9 +123,8 @@ func update(delta):
 		if stable >= 30:
 			log_line("wrote " + target + " bytes=" + str(n) + " after " + str(waited) + "s")
 			if phase == "png" and str(queue[i].get("uvtt", "")) != "":
-				begin_export("uvtt", 3, queue[i]["uvtt"])
-			else:
-				phase = "next"
+				write_uvtt(queue[i]["uvtt"], int(queue[i]["ppi"]))
+			phase = "next"
 		elif waited > 600.0:
 			log_line("TIMEOUT " + phase + " " + target)
 			phase = "next"

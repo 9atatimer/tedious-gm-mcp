@@ -78,3 +78,60 @@ doing, mistakes included.
   work; asked for this log.
 - Side note: `~/Library/Application Support/Godot/app_userdata/FreeTraderLUE/`
   logs belong to another project's Godot tests, not Dungeondraft.
+- ~23:05: owner said the queue looked stalled. It was. The UVTT export
+  (`Exporter.Start(3, ...)`) wrote only `<path>.png`, never the JSON, so
+  the mod waited on a file that never came. Worse, the "Missing Custom
+  Assets" modal stops the mod's `update()` ticks: the 600 s timeout never
+  fired. The PNG had finished in the second before the modal appeared.
+  I had told the owner the dialog did not interfere; that was wrong.
+- On the side screen, the first click on an inactive Dungeondraft window
+  only focuses it; click the title bar first, then the control.
+- "Reload Mods" does not call `start()` again. Recovery: reopen the map.
+- Fixes: `make_twins.py` now empties `header.asset_manifest` (the twins use
+  only default assets), so the modal never opens; the mod writes UVTT via
+  `Exporter.ExportForVTT(ppi)` + `WriteJSON` instead of `Start(3, ...)`.
+  Twins regenerated; reopened Nalavara dressed via Open, Cmd-Shift-G,
+  Enter (Enter on the native panel works where a click needs a focus
+  click first).
+- 23:07: the queue ran unattended: Nalavara dressed and empty PNGs in
+  about 1 s each, then Hill of Sorcery. UVTT via `ExportForVTT` came out
+  5 bytes (empty); walls will be taken from the map JSON instead.
+- The `$TMPDIR/battlemap-spike` venv broke (site-packages no longer on
+  `sys.path`); made the lab env at `~/.local/share/battlemap-split/env`
+  (Pillow, numpy, OpenCV).
+- Nalavara pair checked: 4800x5200 both, 8.7% of pixels differ, almost all
+  staging; pillars, stairs and the wall skull kept as the category list
+  says. Defect: the grid is drawn into both exports. Next run: the mod
+  turns the grid off before exporting.
+- Owner: the agent's clicks take the mouse, so the owner cannot work while
+  the agent drives the GUI. Changed `click` to restore the pointer after
+  each click; prefer keystrokes and the mod over clicks; warn the owner
+  before any burst of GUI work.
+- 23:10-23:13: found Dungeondraft re-randomises floor detail (cracks,
+  specks) on every render, so the dressed/empty difference also marks
+  floor noise far from any prop. Plan: gate the difference by each prop's
+  box; score in-fill with a texture-tolerant measure, not per-pixel error.
+  Wrote `e9_truth.py` (staging mask from the difference, wall mask from
+  the map's wall polylines at 256 world units per cell). Nalavara: walls
+  land exactly on the drawn walls; 1.5% of staging touches a wall.
+- Mod changes: `Editor.ToggleGrid(false)` before export (works: the
+  outdoor grid is gone), and a dump of every prop's rect corners to
+  `<png>.props.json` before export.
+- Hill of Sorcery sat in "Generating thumbnails" for 25+ min (Rosetta,
+  ~45% CPU). Cause, by elimination: floors, paths, patterns and lights
+  from packs we lack. `make_twins.py` now points every pack texture at a
+  default texture of the same section (lights fall back to
+  `res://textures/lights/fragments.png`) and clears editor selection
+  memory. Killed Dungeondraft (`pkill`), relaunched; mods stayed enabled.
+- Owner interrupted a GUI step (they had the mouse); retried with a wait
+  for the Open dialog before typing. Full rerun at 23:24: all four exports
+  in under 20 s; Hill of Sorcery now loads in 3 s.
+- Hill of Sorcery had exported its "Trees" level (current_level 0, 15
+  props). `make_twins.py` takes a level and sets `current_level`; reran
+  levels 1-3 at 23:30. The exports differ per level, but the prop-box
+  dump still read 15 boxes each time (it reads the level before
+  Dungeondraft switches to the saved one): a bug to fix.
+- Hill of Sorcery Ground level, dressed vs empty: only 0.67% of pixels
+  differ, and with every pack path replaced by one default path texture
+  the map no longer looks like the artist's. Not usable as a test map.
+  Of six source maps, only Nalavara is a faithful, usable pair.

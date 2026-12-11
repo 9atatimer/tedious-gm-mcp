@@ -1,11 +1,14 @@
 import CoreGraphics
 import Foundation
-// click X Y  (global screen points)
+// click X Y  (global screen points); puts the pointer back where it was.
 let x = Double(CommandLine.arguments[1])!, y = Double(CommandLine.arguments[2])!
 let p = CGPoint(x: x, y: y)
+let home = CGEvent(source: nil)?.location ?? p
 let src = CGEventSource(stateID: .hidSystemState)
-CGEvent(mouseEventSource: src, mouseType: .mouseMoved, mouseCursorPosition: p, mouseButton: .left)?.post(tap: .cghidEventTap)
-usleep(80000)
-CGEvent(mouseEventSource: src, mouseType: .leftMouseDown, mouseCursorPosition: p, mouseButton: .left)?.post(tap: .cghidEventTap)
-usleep(60000)
-CGEvent(mouseEventSource: src, mouseType: .leftMouseUp, mouseCursorPosition: p, mouseButton: .left)?.post(tap: .cghidEventTap)
+func post(_ t: CGEventType, _ at: CGPoint) {
+    CGEvent(mouseEventSource: src, mouseType: t, mouseCursorPosition: at, mouseButton: .left)?.post(tap: .cghidEventTap)
+}
+post(.mouseMoved, p); usleep(60000)
+post(.leftMouseDown, p); usleep(50000)
+post(.leftMouseUp, p); usleep(60000)
+post(.mouseMoved, home)
