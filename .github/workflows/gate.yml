@@ -46,6 +46,11 @@ jobs:
       - name: Install
         run: npm ci --ignore-scripts
 
+      # Before Build: a fresh checkout has no built shared package, which is
+      # exactly when the typecheck once failed (#120).
+      - name: Typecheck
+        run: npm run typecheck
+
       - name: Build
         run: npm run build:release
 
