@@ -207,3 +207,17 @@ doing, mistakes included.
   simple-lama-inpainting pins Pillow 9.5 and numpy 1.26). DINOv2-small
   (Apache-2.0, 22M params) was downloaded to the lab's HF cache before
   the pause; nothing trained.
+- The owner's other session (fork "REMOTE[AI-GM] (train split-map model)")
+  fetched 12 packs into `$DATA/dd-assets/`. Verified here by reading each
+  pack's index: IDs 8LR9chxF, AoZzuJ9R, aTKzJfQ2, ebVnFQfI, Ew85uu2b,
+  ez95Z5vv, FGPTBith, fy6zyi64, Nzwm9mir, OvRKb6Qt, UzKDOeUr, XpMDQfBe.
+  Birdies Specials (OvRKb6Qt) is saved as `Birdies` with no extension.
+  Its report: Skront's Expanded Terrain (UkqzB555, 1,758 references) is
+  now two packs, Stone (Ew85uu2b) and Grass (ez95Z5vv), with the same
+  relative paths, so `make_twins.py` must remap it; coverage of pack
+  references with the remap: Divinity2Island 25%, FactorusWorkshop 22%,
+  GoblinCamp 39%, HarborofLindon 22%, HillofSorcery 28%. Not obtainable
+  free: Cassestereo Overhaul, Birdies Expansion One and Two, Birdies
+  Personal Assets, all Gnome Factory packs, vanillaplus. Lonely
+  Lighthouse and Deep Mine cost EUR 2 each (owner's call). Work stays
+  paused at the owner's word; nothing imported into Dungeondraft yet.
