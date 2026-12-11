@@ -159,7 +159,13 @@ likely staging, with exact shapes -- for free.
   Skront's Wooden Stuff and Caves and Cliffs about 10% more). Open bug:
   the mod's prop-box dump reads the level before Dungeondraft switches to
   the saved one (Hill of Sorcery levels all dumped 15 boxes).
-- **E10 -- the bake-off.** Every candidate run on the five maps and
+- **E10 -- the bake-off (harness built, references scored).** Reference
+  in-fill error on the five Nalavara maps, true mask given: do nothing
+  33.8-36.8, OpenCV Telea 16.7-18.6, Navier-Stokes 16.7-18.5. The true
+  mask itself touches 4.6-6.9% of wall pixels, so wall_hit is judged
+  against the truth's own figure. Next: LaMa on the true mask (in-fill),
+  then the isolation candidates.
+- **E10 plan, as first written --** Every candidate run on the five maps and
   scored apart: isolation (staging found, wrongly taken, any feature
   touched = out), in-fill given the true mask (error against the empty
   twin), recomposition (must be exact), run time on the M1 Max, licence,

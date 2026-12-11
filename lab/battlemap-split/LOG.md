@@ -165,3 +165,22 @@ doing, mistakes included.
   (ours). Staging 7.1-8.6% of each map after gating (raw difference
   8.2-9.7%: the gate removes about one point of floor noise). Staging
   touching walls: 1.3-2.1% of wall pixels.
+- CartographyAssets (Birdies) needs an account to download; "Cassestereo
+  Overhaul" is not findable by that name. Community packs wait for the
+  owner (a login, or pack files dropped in a folder).
+- E10 harness: `e10_score.py` (isolation P/R/IoU, wall_hit, in-fill error
+  after a 9 px blur against the empty twin beside the do-nothing error,
+  recomposition) and `e10_baselines.py` (nothing; true mask + OpenCV
+  Telea; true mask + Navier-Stokes). Runs and outputs in
+  `~/.local/share/battlemap-split/e10/<method>/`.
+- First scores looked wrong: both fills with the true mask scored worse
+  than doing nothing (about 50 vs 43). A crop showed why: the true mask
+  left ragged prop remnants (colours near the floor's fall under the
+  difference threshold) and the fills smeared them inward. The measure
+  was right; the answer key was not solid. `e9_truth.py` now closes gaps
+  (15 px), fills holes and grows the mask 3 px inside the prop boxes.
+  Staging is now 10-12% of each map.
+- Rescored: nothing 33.8-36.8; Telea 16.7-18.6; Navier-Stokes 16.7-18.5;
+  recomposition exact everywhere. The true mask itself covers 4.6-6.9% of
+  wall pixels (props against walls), so "erases walls" must be judged
+  against that, not against zero.

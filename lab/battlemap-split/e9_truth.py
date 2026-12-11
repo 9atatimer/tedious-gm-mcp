@@ -27,6 +27,8 @@ WORLD_UNITS_PER_CELL = 256  # Dungeondraft world units per grid cell
 DIFF_THRESHOLD = 6          # max channel difference counted as a change
 WALL_WIDTH_CELLS = 0.25     # drawn wall thickness, in grid cells (eyeballed)
 SHADOW_PAD_CELLS = 0.2      # how far past a prop's box its shadow may reach
+CLOSE_PX = 15               # gaps inside one prop's mask closed up to this size
+GROW_PX = 3                 # the solid mask is widened by this much
 
 
 def walls(map_path: Path, scale: float):
@@ -79,6 +81,15 @@ def main(out_dir: str, maps_dir: str, name: str, ppi: str) -> None:
         pad = max(1, int(SHADOW_PAD_CELLS * int(ppi)))
         gate = cv2.dilate(gate, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * pad + 1, 2 * pad + 1)))
         mask &= gate
+        # A prop whose colours sit near the floor's leaves holes and ragged
+        # edges below the threshold; inpainting then smears those leftovers
+        # inward (seen 2026-12-11). Make each prop solid: close gaps, fill
+        # holes, widen by a few pixels, all within the prop boxes.
+        k = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (CLOSE_PX, CLOSE_PX))
+        mask = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, k)
+        contours, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+        cv2.drawContours(mask, contours, -1, 1, thickness=cv2.FILLED)
+        mask = cv2.dilate(mask, np.ones((2 * GROW_PX + 1, 2 * GROW_PX + 1), np.uint8)) & gate
     wall = np.zeros(mask.shape, np.uint8)
     width = max(2, int(WALL_WIDTH_CELLS * int(ppi)))
     for pts, loop in walls(Path(maps_dir) / f"{name}.dressed.dungeondraft_map", scale):
