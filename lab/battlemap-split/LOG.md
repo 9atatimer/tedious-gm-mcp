@@ -184,3 +184,16 @@ doing, mistakes included.
   recomposition exact everywhere. The true mask itself covers 4.6-6.9% of
   wall pixels (props against walls), so "erases walls" must be judged
   against that, not against zero.
+- Installed torch 2.15 and simple-lama-inpainting into the lab env; the
+  big-lama checkpoint (from the simple-lama GitHub release) is cached in
+  `~/.local/share/battlemap-split/torch/`. `e10_lama.py` runs LaMa on
+  1024 px tiles (stride 896) holding mask pixels, CPU, pasting only masked
+  pixels back. 205-263 s per 4800x5200 map, 28-30 tiles.
+- LaMa with the true mask: in-fill error 8.8-9.8 on all five maps, against
+  Telea 16.7-18.6 and do-nothing 33.8-36.8; recomposition exact. By eye
+  (dormitory crop): floor tile lines continue under the removed beds,
+  walls clean, no ghosts; Telea smears.
+- Gave the owner the list of community packs the artist maps need (81
+  referenced; Cassestereo Overhaul alone is 34% of their props) and a drop
+  folder, `~/.local/share/battlemap-split/dd-assets/` (flat: Dungeondraft
+  does not look in subfolders).
