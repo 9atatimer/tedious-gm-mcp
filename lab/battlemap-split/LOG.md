@@ -229,3 +229,11 @@ doing, mistakes included.
   references unresolved. Coverage with both remaps, per the fork:
   Divinity2Island 52%, FactorusWorkshop 40%, GoblinCamp 76%,
   HarborofLindon 53%, HillofSorcery 28%. Still paused.
+- Session resumed after the remote session dropped; state matched the log
+  (13 packs in `dd-assets`, tree clean and pushed). Checked the packs
+  nobody had logged against the maps, by ID and by relative path:
+  `dd-assets-incoming/` (Birdies Biomes AdoukhQK, Essentials ORtrhcWi,
+  Fantasy Expansion RoQZ2wIn) and `~/Downloads` (CH-Forest-Demo kt201FMq,
+  FA Starter Pack v3.0 FA30DDXY). No map names their IDs; by path they
+  hold 3 of 3m1dQkUE's 306 references and 3 of FK6JxVwZ's 4. Not worth
+  importing. 3m1dQkUE is the largest missing pack by unique references.
