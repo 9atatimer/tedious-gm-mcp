@@ -36,8 +36,10 @@ unless a GM browser is bridged to the backend at the moment the job completes.
   paths). With no `table.yaml`, run the same command yourself, with
   `run_in_background`:
   `~/workplace/OSS/comfyui/.venv/bin/python3 -s ~/ComfyUI-Installs/ComfyUI/ComfyUI/main.py --base-directory ~/workplace/OSS/comfyui --listen 127.0.0.1 --port 8000`.
-  Never launch the Comfy Desktop app (`open -a "Comfy Desktop"`): the owner
-  forbids it.
+  Started this way it has no window: once `/system_stats` answers, open its
+  UI for the human with `open http://127.0.0.1:8000`, and tell them it is
+  there. Never launch the Comfy Desktop app (`open -a "Comfy Desktop"`): the
+  owner forbids it.
 - **Backend has map generation on.** It needs, in the _backend's_ env:
   `COMFYUI_ENABLED=true COMFYUI_HOST=127.0.0.1 COMFYUI_PORT=8000`.
   Read it with `ps eww -p <backend pid> | tr ' ' '\n' | grep COMFYUI`.
