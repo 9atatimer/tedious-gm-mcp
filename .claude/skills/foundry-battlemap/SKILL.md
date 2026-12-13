@@ -28,9 +28,16 @@ unless a GM browser is bridged to the backend at the moment the job completes.
 
 - **Bridge up:** `lsof -nP -iTCP:31415 | grep ESTAB` must show the GM browser.
   Check with `get-world-info`, not the in-game indicator (see failure modes).
-- **ComfyUI up:** find its port -- the Comfy Desktop app on this machine
-  listens on `127.0.0.1:8000`, not the code default `31411`:
-  `lsof -nP -iTCP -sTCP:LISTEN | grep -i python`.
+- **ComfyUI up:** `curl -s http://127.0.0.1:8000/system_stats` answers
+  (port 8000, not the code default `31411`). If it does not, start it with
+  `npm run table -- start comfyui` from the shared clone, which runs
+  ComfyUI's `main.py` on the `~/workplace/OSS/comfyui/.venv` Python from the
+  `comfyui:` block of `table.yaml` (`table.example.yaml` has this machine's
+  paths). With no `table.yaml`, run the same command yourself, with
+  `run_in_background`:
+  `~/workplace/OSS/comfyui/.venv/bin/python3 -s ~/ComfyUI-Installs/ComfyUI/ComfyUI/main.py --base-directory ~/workplace/OSS/comfyui --listen 127.0.0.1 --port 8000`.
+  Never launch the Comfy Desktop app (`open -a "Comfy Desktop"`): the owner
+  forbids it.
 - **Backend has map generation on.** It needs, in the _backend's_ env:
   `COMFYUI_ENABLED=true COMFYUI_HOST=127.0.0.1 COMFYUI_PORT=8000`.
   Read it with `ps eww -p <backend pid> | tr ' ' '\n' | grep COMFYUI`.
@@ -103,13 +110,13 @@ JSON under `workflows/battlemap/`, runnable with
 mid-session). Measured on an M1 Max at 1024px, same prompt and seed
 (`docs/battlemap-model-comparison.md`):
 
-| Want | Use | Cost |
-| ---- | --- | ---- |
-| terrain-only map, fast | 01 baseline, D&D Battlemaps SDXL | 40 s |
-| specific objects in the scene | 04 FLUX.1-schnell Q4 | 105 s |
-| *this* layout: rooms, river, city block | 03 ControlNet union | 65 s |
-| a different art style | 02 SDXL base + battlemap LoRA | 80 s |
-| cheap candidate sweeps | 05 SD1.5 + 4x upscale | 50 s |
+| Want                                    | Use                              | Cost  |
+| --------------------------------------- | -------------------------------- | ----- |
+| terrain-only map, fast                  | 01 baseline, D&D Battlemaps SDXL | 40 s  |
+| specific objects in the scene           | 04 FLUX.1-schnell Q4             | 105 s |
+| _this_ layout: rooms, river, city block | 03 ControlNet union              | 65 s  |
+| a different art style                   | 02 SDXL base + battlemap LoRA    | 80 s  |
+| cheap candidate sweeps                  | 05 SD1.5 + 4x upscale            | 50 s  |
 
 Two facts decide most choices:
 
