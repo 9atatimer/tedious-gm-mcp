@@ -35,7 +35,7 @@ unless a GM browser is bridged to the backend at the moment the job completes.
   `comfyui:` block of `table.yaml` (`table.example.yaml` has this machine's
   paths). With no `table.yaml`, run the same command yourself, with
   `run_in_background`:
-  `~/workplace/OSS/comfyui/.venv/bin/python3 -s ~/ComfyUI-Installs/ComfyUI/ComfyUI/main.py --base-directory ~/workplace/OSS/comfyui --listen 127.0.0.1 --port 8000`.
+  `~/workplace/OSS/comfyui/.venv/bin/python3 ~/ComfyUI-Installs/ComfyUI/ComfyUI/main.py --base-directory ~/workplace/OSS/comfyui --listen 127.0.0.1 --port 8000`.
   Started this way it has no window: once `/system_stats` answers, open its
   UI for the human with `open http://127.0.0.1:8000`, and tell them it is
   there. Never launch the Comfy Desktop app (`open -a "Comfy Desktop"`): the
