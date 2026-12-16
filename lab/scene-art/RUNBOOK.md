@@ -17,17 +17,15 @@ What fixes it reliably is geometry:
 - SDXL paints with a depth ControlNet holding it to that map. The prompt then
   carries only style and subject.
 
-Measured on the GM's M1 Max: a depth-controlled SDXL render at 1024x576 takes
-about 45 s; a FLUX.1-schnell draft at 768x432 about 40 s; a FLUX.1-dev render
-at 1344x768 about 7 min.
+Measured on the GM's M1 Max: a depth-controlled SDXL render at 1024x576 took
+between 45 s and 4 min (two runs, same settings); a FLUX.1-schnell draft at
+768x432 about 40 s; a FLUX.1-dev render at 1344x768 about 7 min.
 
 ## Files
 
-- `blockout.py` -- builds the scene from code, saves `mimic-ambush.blend`,
-  and renders `plan.png` (top-down), `clay.png` and `depth.png`.
-- `mimic-ambush.blend` -- the scene. The owner arranges it by hand in the
-  Blender GUI; once that is done, this file, not `blockout.py`, is the
-  source of the layout. Do not regenerate it over the owner's edits.
+- `blockout_from_map.py` -- builds the scene from the Foundry battlemap
+  (see Where the layout comes from), saves `mimic-ambush-map.blend`, and
+  renders `plan.png` (top-down) and `clay.png`.
 - `depth.py` -- renders `clay.png` and `depth.png` from a saved `.blend`
   through its `ShotCamera`, without changing the file.
 - `render-depth-cn.mjs` -- paints a depth map: Juggernaut XL + ControlNet
@@ -43,12 +41,13 @@ Every step runs from the repository root. ComfyUI must answer on
 `127.0.0.1:8000` first; the foundry-battlemap skill, Preflight, says how
 to start it. Never launch the Comfy Desktop app.
 
-- Render the depth map from the owner's saved scene:
-  `blender -b lab/scene-art/mimic-ambush.blend -P lab/scene-art/depth.py -- <out>`
+- Build the scene: `blender -b -P lab/scene-art/blockout_from_map.py -- <out>`
+- Render the depth map from it:
+  `blender -b <out>/mimic-ambush-map.blend -P lab/scene-art/depth.py -- <out>`
 - Read `<out>/clay.png` and show it to the owner before painting. Paint only
   a layout the owner accepted.
 - Paint two seeds at depth strength 0.8:
-  `node lab/scene-art/render-depth-cn.mjs <out>/depth.png lab/scene-art/prompts/mimic-ambush.sdxl.txt <out> 0.8 7 8`
+  `node lab/scene-art/render-depth-cn.mjs <out>/depth.png lab/scene-art/prompts/mimic-ambush-map.sdxl.txt <out> 0.8 7 8`
 - Show the owner every result; the owner picks.
 
 Keep output out of the repository: write `<out>` under a scratch directory.
@@ -57,29 +56,35 @@ Each render costs minutes of the GM's machine. Render only what the owner
 asked for, at draft size, and stop when the owner says stop (`POST
 http://127.0.0.1:8000/interrupt` cancels the running job).
 
-## Editing the scene in Blender
+## Where the layout comes from
 
-- Open: `open -a Blender lab/scene-art/mimic-ambush.blend`.
-- Each mannequin is several objects named after it (`warrior_torso`,
-  `thief_head`, ...); shift-click to select them all. `G` moves, `R`
-  rotates.
-- `ShotCamera` is the painted view; `Numpad 0` looks through it.
-  `PlanCamera` is the top-down view.
-- Save with `Cmd+S`.
+The owner does not use Blender, and SketchUp for Web on the free plan
+imports only `.skp` files and images (PNG, JPG), not STL or OBJ. Give the
+owner layouts as images; take layouts from the owner as images.
+
+The layout of the mimic scene comes from a screenshot of the Foundry
+battlemap with the tokens where they stood. `blockout_from_map.py` holds
+the pixel positions read from it: the tower centre, the false door, one
+point per token, and the scale (about 56 px per metre, assuming 5 ft grid
+squares; the owner has not confirmed the grid). The same walls and token
+positions are in the Foundry scene itself, which could replace the
+screenshot.
 
 ## Geometry of the mimic scene
 
-- The corridor is a ring 3 m wide around the inside of a round tower; the
-  centreline radius is 4.5 m and the ceiling 3 m, with beams.
-- The inner wall is the curved wall of the vault. The false door, the door
-  mimic, is in the vault wall, at the landing where the stairs up and the
-  stairs down meet. The stairs are not modelled yet.
-- The lintel above the door is the second mimic; spheres stand in for its
-  pseudopods.
+- A round tower about 23 m across. The corridor is a ring about 5 m wide
+  between the tower wall and the curved wall of the vault; the ceiling is
+  3 m, with radial beams.
+- The false door, the door mimic, is on the vault wall at north, at the
+  landing where the stairs up and the stairs down meet. The stairs are not
+  modelled. The lintel above it is the second mimic.
+- The camera stands at eye height where Falcon and Hastos stood, east of the
+  party, and looks west. Chip (thief), Jaxxon (fighter, tower shield),
+  Barton (fighter, sword) and Tredder (priest) face the door, so the door is
+  on the left of the frame and the vault's centre off-screen left. The owner
+  approved this layout.
 - A door in a convex wall turns away from anyone looking along the ring: a
-  camera behind the party sees it edge-on. The current `ShotCamera` stands
-  past the landing on the outer wall and looks back, so the party is seen
-  three-quarter front.
+  camera behind the party sees it edge-on.
 
 ## Prompt vocabulary for human scale
 
@@ -92,11 +97,17 @@ ignores negative prompts; SDXL honours them.
 
 ## Known gaps
 
-- The painted figures are malformed (a crouched thief became luggage or an
-  anvil), and the mimics come out tame. The fix still to try: inpaint each
-  mimic, then each character, with its own mask and short prompt
-  (`comfyui-inpaint-cropandstitch` and `juggernautXLInpainting` are
-  installed).
+- At depth strength 0.8 the ControlNet paints the blockout's shapes as
+  objects. The mannequins came back as a post, a brazier, a stove and a
+  luggage stack; the spheres standing in for the lintel's pseudopods came
+  back as a row of beads; and the curved walls came back straight. Depth
+  holds a person's position but not that it is a person. The fix still to
+  try: a depth map of the room alone (mannequins hidden) at about 0.5,
+  ending part way; an OpenPose skeleton per figure, drawn by projecting the
+  mannequins' joints through `ShotCamera`, in the Union model's pose mode;
+  and the two mimics painted by inpainting the door and the lintel, each
+  with its own mask and prompt (`comfyui-inpaint-cropandstitch` and
+  `juggernautXLInpainting` are installed).
 - The style is flatter than the owner's oil-painting reference. Untried: an
   oil-painting LoRA or a style reference image.
 - A FLUX depth ControlNet (Shakker-Labs Union Pro 2.0, 4.3 GB,
