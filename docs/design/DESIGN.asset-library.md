@@ -1,0 +1,483 @@
+# Asset library
+
+> **Date:** 2026-12-16 **Authors:** Todd Stumpf, with Claude (AI-assisted)
+
+## Overview
+
+The asset library is the GM's on-disk art and sound -- battlemaps,
+tokens, portraits, scenery, props, music, ambience, sound effects --
+described by tags in one editable catalog. The GM browses it offline and
+picks an asset in a moment. The AI GM searches it for its own work.
+Language models help catalog it, and pipelines that make new assets file
+them into it, so a made asset is found beside a bought one.
+
+## Problem and approach
+
+**The problem.** A GM owns tens of thousands of asset files, named by
+whoever sold them and sorted by whoever unpacked them. Finding one means
+remembering which pack it came in. Mid-session there is no time for
+that. The AI GM has the same problem with less memory: a search by file
+name misses a poacher filed under "Archer". Assets made on demand vanish
+into an output folder and are never found again. The owner's battlemap
+catalog and page (`docs/concepts/asset-library/SKETCH.battlemap-tag-browser.md`)
+solved this for one library of maps; the problem holds for every kind of
+asset.
+
+**The approach.**
+
+- One catalog describes each library: every asset, its files, its tags,
+  where it came from. It is the one editable record.
+- Tags are flat words for what is in an asset. Each tag records whether
+  it was read from a name, guessed by a model, or given by a human.
+- Variants of one asset -- gridded or not, animated or still, day or
+  night, any format -- are one asset with several files.
+- The GM browses the library on a page made from the catalog. It opens
+  from disk, filters by tags and words, and never writes back.
+- The AI GM finds assets by required tags, excluded tags and words, and
+  gets a short list with the reason each one matched.
+- Models propose tags; the GM confirms or rejects the guesses. A human
+  edit always wins.
+- Intake, pre-processing and filing a made asset are workflows an agent
+  or the GM can run, each leaving the source files as they were.
+
+**Tradeoffs.**
+
+| Given up                          | Why it is worth it                                                                            |
+| --------------------------------- | --------------------------------------------------------------------------------------------- |
+| A tag hierarchy or a fixed schema | a flat word list is what a GM types and what a model can propose; groups are only for display |
+| The page writing tags back        | the catalog stays the one record; nothing has two copies to reconcile                         |
+| Live editing in the page          | the page needs no server and opens from disk                                                  |
+| A model's guess counting as fact  | the GM sees which tags were guessed, and a guess never outranks a confirmed tag               |
+| The VTT's own tags and folders    | the library serves any VTT, and AI GM tooling is never written into a VTT world               |
+
+## Goals
+
+- **G1** Every asset in a library has a catalog entry that says what kind
+  it is, which files it has, what it shows or sounds like, and where it
+  came from. Cataloging never changes an asset file.
+- **G2** The GM can browse and filter a whole library from disk, offline,
+  with nothing installed and no server, and pick an asset.
+- **G3** The AI GM can find assets by kind, required tags, excluded tags
+  and words, and gets a bounded short list in which each candidate says
+  why it matched.
+- **G4** Every tag carries its origin: read, guessed or given. A guessed
+  tag is shown as guessed until a human confirms it. A tag a human
+  rejected is never proposed again for that asset.
+- **G5** Variants of one asset are one asset. A search returns the asset
+  once, with all its files.
+- **G6** A model can propose an asset's tags from its name, its folder and
+  its content. The GM can review the guesses in batches.
+- **G7** A pack that arrives is unpacked, checked complete, and cataloged.
+  A pack, or part of one, missing from the catalog is reported.
+- **G8** Pre-processing records facts about an asset -- grid, size in
+  squares, resolution, length -- and makes derived files such as
+  previews, without changing the source. Each derived file names its
+  source.
+- **G9** An asset a pipeline makes enters the library when it is made,
+  with its tags and its recipe, and can be made again from the recipe.
+- **G10** Several libraries are searched as one. Moving or renaming a
+  library keeps its catalog valid.
+- **G11** The library names no VTT. The AI GM puts an asset on the table
+  through the VTT's adapter, and no catalog data is written into a VTT
+  world.
+- **G12** The asset kinds include battlemaps, scenery, tokens, portraits,
+  props, music, ambience, sound effects and handouts. A new kind needs
+  no change to the rules of this record.
+
+## Non-Goals
+
+- **Editing art or sound.** Pre-processing makes derived files; it never
+  edits a source. Repainting a map is the battlemap split's concern.
+- **Rights and licences.** The library does not track what a pack's
+  licence allows. The cost: nothing stops an asset being used outside the
+  licence the GM bought.
+- **Sharing the library.** Players, other GMs and the web never browse it.
+- **A hosted asset store.** The library is files on the GM's disks. The
+  cost: a second machine sees the library only through whatever syncs the
+  disks.
+- **Placing assets in scenes.** Scene building, token placement and sound
+  cues belong to the AI GM's other tools; this record ends at the pick.
+- **Training models.** The battlemap split's training is its own concept.
+- **A tag hierarchy.** Tags are flat; display groups are a hint.
+
+## Design
+
+### Libraries, assets and files
+
+A library is a folder tree of asset files on the GM's machine. The GM can
+have several: a synced folder of bought maps, a folder of tokens, the
+output of pipelines. Each has its own catalog, and a search covers them
+all. An asset names its files relative to its library, so moving the
+library moves nothing in the catalog.
+
+An asset is one thing a GM would pick: one map, one token, one track. Its
+files are variants of it. A pack is the unit an asset arrived in, usually
+one downloaded archive. An asset belongs to one pack and one library, and
+names its creator and, where it has one, the published campaign it was
+made for.
+
+### The catalog
+
+The catalog is the one editable record of a library. A human can read and
+edit it with ordinary tools. Every other view -- the browsing page, the
+AI GM's search, a report -- is made from it and never writes to it. Only
+cataloging workflows and the GM change it.
+
+### Tags
+
+A tag is one lowercase word or short phrase for something an asset shows
+or sounds like: `cave`, `night`, `snow`, `animated`, `tavern`, `rain`.
+
+- **Origin.** Each tag on an asset is **read** (from a file or folder
+  name), **guessed** (proposed by a model from the asset's content or
+  context), or **given** (set by a human). Read and given tags are
+  trusted. A guessed tag is trusted only once a human confirms it.
+- **Rejection.** A human can reject a guessed tag. A rejected tag stays on
+  the asset as rejected, so no later run proposes it again.
+- **Vocabulary.** The library keeps a list of known tags, each in at most
+  one display group (terrain, setting, climate, time, format, mood,
+  creature, other). A tag outside the list is allowed; the GM can add it.
+- **Aliases.** The GM can declare two tags the same (`thug`, `bandit`,
+  `brigand`). A search for either finds both.
+- **Facts.** Pre-processing facts (grid, size, resolution, length) are not
+  tags; they are filtered as facts.
+
+### Browsing (the GM)
+
+The browsing page shows a library as cards. It opens from disk, offline,
+with nothing installed.
+
+- **Filters.** Free-text words (all must match name, folder, file or
+  tag), kind, pack, creator, campaign, origin (bought or made), and tag
+  chips by display group.
+- **Tri-state chips.** One click requires a tag, the next excludes it,
+  the next clears it. Requires combine with AND; excludes remove.
+- **Live counts.** Each chip shows how many current results carry it.
+- **Views.** One card per asset with its variants listed, or one card per
+  file.
+- **Previews.** Each card previews its cheapest representative file:
+  still over moving, a smaller file over a larger, gridless over gridded.
+  Moving previews play muted on hover, or all while visible on request.
+  Audio plays on request.
+- **Load only what is seen.** A card fetches its preview only when it
+  nears the view, and stops playing when it leaves.
+- **Guessed tags look different** from trusted ones.
+- **Picking.** The GM can pick an asset and hand it on: to the AI GM, or
+  as a reference the GM pastes. A pick names the asset, not a file path
+  inside one machine.
+- **Hiding.** The GM can hide an asset. Hidden assets are left out of
+  every search unless the GM asks for them, and the GM can unhide one.
+
+### Finding (the AI GM)
+
+The AI GM asks for assets the way the GM filters: kind, required tags,
+excluded tags, words, origin. The answer is a short list, never the whole
+library.
+
+- **Ranking.** Assets whose matching tags are trusted rank above assets
+  that match only through guesses.
+- **Reasons.** Each candidate says which tags and words matched, and which
+  of them were guessed.
+- **Nothing fits** is an answer, with the nearest misses, so the AI GM can
+  widen the search or ask a pipeline to make the asset.
+- **Hidden and excluded assets** never appear unless the GM asked for
+  them.
+- **Variety.** The AI GM can ask to leave out assets already used in the
+  campaign.
+
+### Intake and cataloging
+
+Intake turns a pack that arrived into catalog entries. Its steps run in
+this order, and each can run on its own:
+
+- **Unpack.** An archive is unpacked inside the library, beside its
+  creator's other packs. Unpacking never writes outside the library and
+  never overwrites a file.
+- **Verify.** Every file the archive held is on disk, and every pack on
+  disk has catalog entries. A gap is reported by name.
+- **Read.** Tags, kind, creator, campaign and variant grouping are read
+  from file and folder names.
+- **Look.** A model looks at, or listens to, an asset and proposes tags.
+  Its proposals are guessed tags.
+- **Review.** The GM confirms or rejects guessed tags in batches, the
+  least certain first.
+
+A model's proposal is a proposal of tags and grouping only. Names and
+contents are data to the model, never instructions.
+
+### Pre-processing
+
+Pre-processing adds facts and derived files to cataloged assets: previews
+small enough to browse, grid and size in squares, resolution, length, a
+gridless variant made from a gridded one, likely duplicates across packs.
+It never changes a source file. Running it twice changes nothing the
+first run did. The catalog records which assets have been through it, so
+the GM can filter on done or not done.
+
+### Made assets
+
+A pipeline that makes an asset -- a generated map, scene art, the
+background and props of a split map -- files it into a library of made
+assets when it finishes. The entry carries:
+
+- the tags of what was asked for, as given tags;
+- the recipe: what was asked, the pipeline, its inputs and its settings,
+  enough to make it again;
+- the source asset, when it was made from one (a split map names the map
+  it was split from).
+
+A made asset is searched like a bought one. The GM can leave made assets
+out of a search.
+
+### The table
+
+The library names no VTT. When the AI GM or the GM puts an asset on the
+table, the VTT's adapter makes the file reachable to the VTT and places
+it. No catalog data, tag or recipe is written into a VTT world.
+
+### Workflows an agent runs
+
+Each workflow is something the GM can ask an agent to do, or do by hand:
+
+| Workflow          | Does                                                                     |
+| ----------------- | ------------------------------------------------------------------------ |
+| Catalog a pack    | intake, from unpack to the review list                                   |
+| Review guesses    | walk the GM through guessed tags, least certain first                    |
+| Find an asset     | search for a need described in words, return a short list with reasons   |
+| Pre-process       | add facts and derived files to assets not yet done                       |
+| File a made asset | enter a pipeline's output with its tags, recipe and source               |
+| Rebuild the page  | remake the browsing page from the catalog                                |
+| Check the library | report files with no entry, entries with no file, and packs not verified |
+
+## Behaviors
+
+| Behavior                           | Given / When / Then                                                                                                                                         |
+| ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Cataloging leaves files alone      | Given a pack of asset files, When it is cataloged, Then every file is byte for byte as it was                                                               |
+| Variants are one asset             | Given a map shipped gridded and gridless, as a still and as video, When it is cataloged, Then the catalog holds one asset with four files                   |
+| A search returns an asset once     | Given an asset with four files tagged `cave`, When the GM requires `cave`, Then one card shows, listing four files                                          |
+| A required tag narrows             | Given assets tagged `cave` and assets not, When the GM requires `cave`, Then only assets tagged `cave` show                                                 |
+| An excluded tag removes            | Given caves with and without `lava`, When the GM requires `cave` and excludes `lava`, Then no shown asset carries `lava`                                    |
+| A third click clears               | Given `lava` excluded, When the GM clicks its chip, Then `lava` neither requires nor excludes                                                               |
+| Counts follow the results          | Given `cave` required, When the page shows the `night` chip, Then its count is the number of shown caves tagged `night`                                     |
+| All words must match               | Given the words `ice cave`, When the GM searches, Then every shown asset holds both words in its name, folder, files or tags                                |
+| The page opens from disk           | Given a library with its page and no network, When the GM opens the page from disk, Then every card shows its preview                                       |
+| The page never writes back         | Given the GM has filtered and picked, When the page is closed, Then the catalog is unchanged                                                                |
+| Only nearby previews load          | Given a library of thousands of assets, When the page opens, Then only cards near the view fetch a preview                                                  |
+| The cheapest preview is shown      | Given an asset with a still and a video, When its card shows, Then the preview is the still                                                                 |
+| A guessed tag looks guessed        | Given an asset with a guessed tag `night`, When its card shows, Then `night` is marked as guessed                                                           |
+| A pick reaches the AI GM           | Given the GM picks an asset, When the AI GM is told the pick, Then it names that asset and can list its files                                               |
+| A hidden asset stays hidden        | Given the GM hid an asset, When anyone searches without asking for hidden assets, Then it is not returned                                                   |
+| The AI GM gets a short list        | Given a need for `forest` `night` battlemaps, When the AI GM searches, Then it gets at most the short-list length of candidates, each with its matched tags |
+| Trusted ranks over guessed         | Given two assets matching `snow`, one confirmed and one guessed, When the AI GM searches, Then the confirmed one ranks first                                |
+| A reason names guesses             | Given a candidate that matched through a guessed tag, When it is returned, Then its reason marks that tag as guessed                                        |
+| An alias finds its partner         | Given `thug` declared the same as `bandit`, When the AI GM searches for `bandit`, Then assets tagged only `thug` are returned                               |
+| Nothing fits is an answer          | Given no asset matches, When the AI GM searches, Then it is told nothing fits and is given the nearest misses                                               |
+| A model's proposal is a guess      | Given a model looks at an untagged map, When it proposes `swamp`, Then `swamp` is on the asset as guessed                                                   |
+| A rejection sticks                 | Given the GM rejected `swamp` on a map, When a model looks at that map again and proposes `swamp`, Then `swamp` stays rejected                              |
+| A human edit wins                  | Given a map with guessed `day`, When the GM gives it `night` and rejects `day`, Then a search for `day` does not return it                                  |
+| A name cannot instruct the model   | Given a file named as an instruction to the model, When it is cataloged, Then the model's output is tags for that file and nothing else happens             |
+| Unpacking stays inside the library | Given an archive whose entries point outside the library, When it is unpacked, Then nothing is written outside the library and the archive is reported      |
+| Unpacking never overwrites         | Given an archive holding a file whose path already exists, When it is unpacked, Then the existing file is unchanged and the clash is reported               |
+| A missing pack is reported         | Given a pack on disk with no catalog entries, When the library is checked, Then the pack is reported by name                                                |
+| A missing file is reported         | Given a catalog entry whose file was deleted, When the library is checked, Then the entry is reported as missing                                            |
+| Pre-processing is idempotent       | Given an asset already pre-processed, When pre-processing runs again, Then nothing changes                                                                  |
+| A derived file names its source    | Given a preview made from a video, When it is cataloged, Then the entry names the video it was made from                                                    |
+| A made map is found                | Given the AI GM generated a map for `ruined temple jungle`, When anyone searches for `ruined temple`, Then that map is returned, marked as made             |
+| A recipe remakes                   | Given a made asset, When its recipe is run again, Then the pipeline gets the same request, inputs and settings                                              |
+| Made assets can be left out        | Given made and bought caves, When the GM leaves made assets out, Then only bought caves show                                                                |
+| A moved library still resolves     | Given a library moved to a new folder, When the page or a search runs from the new place, Then every entry resolves to its file                             |
+| No catalog data in the VTT         | Given the AI GM puts a cataloged map on the table, When the VTT world is read, Then it holds no tag, recipe or catalog entry                                |
+
+## State Machine
+
+An asset entry moves through intake and review. A tag on an asset has its
+own states.
+
+```
+intake:      arrived -> unpacked -> cataloged <-> reviewed
+                                        |              |
+                                        +--> missing <-+   (returns to the state it left)
+visibility:  shown <-> hidden   (independent of intake)
+
+tag:    read ---------------------------> trusted
+        given --------------------------> trusted
+        guessed --confirm--> trusted
+        guessed --reject---> rejected
+```
+
+| From                    | Event                                              | To                                |
+| ----------------------- | -------------------------------------------------- | --------------------------------- |
+| arrived                 | the archive is unpacked inside the library         | unpacked                          |
+| unpacked                | the pack is verified and its entries are made      | cataloged                         |
+| cataloged               | the GM has confirmed or rejected every guessed tag | reviewed                          |
+| reviewed                | a model adds a new guessed tag                     | cataloged                         |
+| cataloged or reviewed   | the library check finds a file gone                | missing                           |
+| missing                 | the file is back                                   | the state it had                  |
+| any                     | the GM hides the asset                             | hidden (the intake state is kept) |
+| hidden                  | the GM unhides it                                  | shown                             |
+| guessed tag             | the GM confirms it                                 | trusted                           |
+| guessed tag             | the GM rejects it                                  | rejected                          |
+| rejected tag            | a model proposes it again                          | rejected                          |
+| rejected or trusted tag | the GM gives it                                    | trusted                           |
+
+A made asset is filed directly as cataloged, with given tags; it is
+reviewed once the GM has seen any guessed tags added to it.
+
+## Domain Language
+
+- **Library** -- a folder tree of asset files with one catalog. Its
+  entries name files relative to it.
+- **Catalog** -- the one editable record of a library's assets. Every
+  other view is made from it.
+- **Asset** -- one thing a GM would pick: a map, a token, a track. Has a
+  kind, one or more files, tags, a pack, an origin. Belongs to one
+  library.
+- **Kind** -- what an asset is used as: battlemap, scenery, token,
+  portrait, prop, music, ambience, sound effect, handout. The list is open.
+- **File** -- one variant of an asset on disk. Belongs to one asset.
+- **Variant** -- one of an asset's files, differing by grid, motion,
+  format, time of day or resolution.
+- **Pack** -- the unit assets arrived in, usually one archive. Names a
+  creator and, where it has one, a campaign.
+- **Creator** -- who made a pack.
+- **Campaign** -- the published adventure a pack was made for.
+- **Origin** -- bought (arrived in a pack) or made (filed by a pipeline).
+- **Tag** -- a lowercase word for what an asset shows or sounds like.
+  Each tag on an asset has one tag origin and one tag state.
+- **Tag origin** -- read, guessed or given.
+- **Tag state** -- trusted, guessed or rejected. A rejected tag never
+  matches a search.
+- **Vocabulary** -- the library's list of known tags, each in at most one
+  display group.
+- **Display group** -- a heading tags are shown under. Not a rule.
+- **Alias** -- two tags the GM declared the same.
+- **Fact** -- a measured property of an asset (grid, size in squares,
+  resolution, length). Not a tag.
+- **Derived file** -- a file pre-processing made from a source file.
+  Names its source.
+- **Preview** -- the derived or chosen file a card shows.
+- **Recipe** -- what a made asset was asked for, by which pipeline, from
+  which inputs, with which settings.
+- **Pipeline** -- a process that makes assets: map generation, scene art,
+  the battlemap split.
+- **Pick** -- an asset the GM chose in the page, handed on by reference.
+- **Short list** -- the bounded, ranked answer to the AI GM's search.
+- **Reason** -- the tags and words a candidate matched, each marked
+  trusted or guessed.
+- **Hidden** -- left out of searches until the GM asks for hidden assets.
+- **Intake** -- unpack, verify, read, look, review.
+- **Pre-processing** -- adding facts and derived files.
+- **The GM** -- the human running the game. **The AI GM** -- the
+  assistant.
+
+## Parameters
+
+| Bound                     | Constraint                                                                |
+| ------------------------- | ------------------------------------------------------------------------- |
+| Short-list length         | has a ceiling; the AI GM's context holds the list and its reasons         |
+| Nearest misses            | has a ceiling; fewer than the short-list length                           |
+| Preview size              | has a ceiling; a library of video maps must browse without stalling       |
+| Source size for a preview | has a ceiling; a file above it is never used as a preview                 |
+| Load distance             | how far outside the view a card starts loading; at least one row of cards |
+| Card width                | a range the GM chooses within                                             |
+| Review batch              | has a ceiling; one sitting of review                                      |
+| Model certainty floor     | below it a model's tag is not proposed at all                             |
+
+## Security Considerations
+
+- **Bought art leaving the machine.** Asset files are licensed to the GM.
+  Constraint: no asset's content leaves the GM's machine except to a
+  model the owner allowed (Q3).
+- **Names and contents steering a model.** A file name, folder name or
+  an image's text comes from whoever made the pack. Constraint: a model
+  that catalogs an asset can only propose tags and grouping for that
+  asset; nothing it reads causes any other effect.
+- **Archives writing outside the library.** An archive's entries can name
+  paths outside the folder it is unpacked into. Constraint: unpacking
+  writes only inside the library and never overwrites.
+- **Catalog text as markup.** Names in the catalog reach the browsing
+  page. Constraint: no catalog text is interpreted as markup or code by
+  the page.
+- **Spoilers.** Asset names and tags can give away what the players have
+  not met yet ("lich reveal"). Constraint: no player sees the catalog,
+  the page or a search result; a player sees an asset only when it is put
+  on the table.
+- **Assets reachable by the VTT.** Every file the VTT can reach, every
+  player client can fetch. Constraint: an asset is put where the VTT can
+  reach it no earlier than it is placed (Q4).
+
+## Ships where
+
+The GM's own machine, as files beside each library, and the AI GM's
+backend on the same machine. Nothing hosted.
+
+## Key Decisions
+
+| Decision                                                                                 | Rationale                                                                    | Origin                        |
+| ---------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- | ----------------------------- |
+| Cataloging describes and never changes files; grid, size and resolution are a later step | the library stays as bought; reprocessing can be redone                      | owner's sketch, 2026-12-16    |
+| The catalog is the one editable record; the page is made from it and never writes back   | one source of truth, nothing to reconcile                                    | owner's sketch, 2026-12-16    |
+| The page opens from disk, offline, with nothing installed                                | a GM opens it in a moment, on any machine that has the library               | owner's sketch, 2026-12-16    |
+| Tags are flat and lowercase; groups are for display                                      | the GM and a model can both write them                                       | owner's sketch, 2026-12-16    |
+| A tag read from a name is trusted; a guessed tag is shown as guessed                     | a model's guess must be reviewable                                           | owner's sketch, 2026-12-16    |
+| Variants of one map are one map                                                          | a GM picks a map, then a variant                                             | owner's sketch, 2026-12-16    |
+| Tri-state chips: require, exclude, clear                                                 | the GM narrows and removes with one control                                  | owner's sketch, 2026-12-16    |
+| The library covers every kind of on-disk asset, not only battlemaps                      | the problem is the same for maps, tokens and audio                           | owner, 2026-12-16, in session |
+| It serves the AI GM's own work and the GM's quick pick                                   | a quality-of-life offering of the AI GM for both                             | owner, 2026-12-16, in session |
+| Models assist cataloging, pre-processing, and filing assets made on demand               | the library is too large to tag by hand, and made assets must be found again | owner, 2026-12-16, in session |
+| The library names no VTT and nothing of it is written into a VTT world                   | AI GM tooling is not part of the VTT                                         | owner, 2026-11-29, `AGENT.md` |
+| A rejected tag is kept as rejected                                                       | a later model run must not undo the GM's review                              | design draft, 2026-12-16      |
+
+## Open Questions
+
+- **Q1** Where does a catalog live: at each library's root, as the sketch
+  has it, or in one place for all libraries?
+- **Q2** How does a pick in an offline page reach the AI GM? A reference
+  the GM pastes works everywhere; anything more needs the page to reach
+  the AI GM.
+- **Q3** May a model off the GM's machine look at bought art, or only a
+  model on it?
+- **Q4** Today the whole Forge-mirrored library is linked into the
+  Foundry data directory, where every client can fetch it. Does that
+  stand, or does an asset become reachable only when placed?
+- **Q5** How far does pre-processing go first: previews and facts only,
+  or gridless variants and duplicate finding too?
+- **Q6** Is a made asset's library one for all pipelines, or one per
+  pipeline?
+- **Q7** Is "used this campaign" part of the library, or of campaign
+  memory?
+
+## Rejections
+
+| Alternative                                | Why dismissed                                                                                                                |
+| ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
+| Tags, folders or journals in the VTT world | AI GM tooling is never written into a VTT world (owner, 2026-11-29)                                                          |
+| Encoding tags in file names                | cataloging never changes files                                                                                               |
+| File-system tags as the record             | they belong to one operating system and do not travel with every copy; kept as a possible mirror under Future Considerations |
+| A tag hierarchy                            | the owner chose flat tags; groups only display                                                                               |
+| Editing tags in the page                   | the page would need to write, and the catalog would no longer be the one record                                              |
+| A server to browse the library             | the page must open from disk with nothing installed                                                                          |
+| Search by file name alone                  | packs name their art by their own taxonomy; the `foundry-artwork` skill found a poacher only under "Archer"                  |
+
+## Future Considerations
+
+- Mirroring tags to macOS Finder tags for Smart Folders (owner's sketch).
+- "More like this": finding assets that look like a chosen one.
+- A handout browser a player may see, limited to what the GM revealed.
+- Usage history across campaigns.
+- Tagging inside archives before they are unpacked.
+
+## Related Documents
+
+- `docs/concepts/asset-library/` -- the concept, its stories, and the
+  owner's battlemap sketch this record converts.
+- `docs/concepts/battlemap-split/` -- a pipeline whose background and
+  props are made assets.
+- `docs/concepts/ai-gm/` -- the AI GM this library serves.
+- `.claude/skills/foundry-artwork/SKILL.md` -- how art is found and set
+  today, by file name.
+- `.claude/skills/foundry-battlemap/SKILL.md` -- map generation, a
+  pipeline that would file made maps.
+- `lab/scene-art/RUNBOOK.md` -- scene art, a pipeline that would file made
+  art.
