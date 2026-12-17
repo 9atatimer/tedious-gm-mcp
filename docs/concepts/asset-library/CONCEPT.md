@@ -80,6 +80,33 @@ map's variant group somehow, while the GM also sees the same tags in
 Finder; and it holds no recipe. Spotlight is the first way of searching,
 for the GM (Smart Folders) and for the AI GM.
 
+**Spike, 2026-12-17** (one question: can macOS file tags carry the
+library's tags, on Dropbox?). One Dansky pack, `Dark_Forest_Clearing_Free`
+(a webp, an mp4, a webm), tagged with its name-derived tags from the
+sketch's catalog. The tags were left on the pack; the script was thrown
+away.
+
+- Writing tags changed no file's content or modified time.
+- Spotlight found them at once: AND and NOT work
+  (`forest` and not `animated` gave only the still), and Finder's
+  `tag:clearing` works. Matching is case-sensitive unless asked otherwise.
+  A query took about 60 ms.
+- Spotlight refused to scope a tag query to the Dropbox folder
+  (`mdfind -onlyin` returned nothing for tags there, though it works for
+  names); a query over the whole machine, filtered by path, works.
+- Tags survived a rename and a move (`mv`), `cp`, and `ditto` with
+  `--sequesterRsrc`. They were dropped by `zip`/`unzip`, `ditto --norsrc`,
+  `rsync -a` (even with `--extended-attributes`, the macOS build) and by
+  rewriting the bytes into a new file.
+- Dropbox documents syncing Finder tags, Finder comments and star ratings,
+  to other Macs and as their equivalents on Windows and Linux
+  (help.dropbox.com/sync/extended-attributes, updated 2024-12-18). It does
+  not list attributes of any other name, so a hidden attribute of our own
+  would not sync. Not yet seen on a second machine.
+- Quick Look made thumbnails of the webp and the mp4, and hung on the
+  webm. Spotlight records no size or length for webm (427 of the 1,064
+  battlemap files), so webm previews and facts need pre-processing.
+
 **Still open:**
 
 - How a pick in the browsing page reaches the AI GM or the table.
