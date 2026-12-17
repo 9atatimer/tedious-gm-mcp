@@ -117,11 +117,9 @@ colour to a coloured tag's name, which a reader strips.
 **Owner, 2026-12-17:** the file-tags tool is `tag`. It is installed
 from Homebrew for now; the owner forked it to `9atatimer/tag` so its gaps
 can be fixed here. When a change to it is needed, make it in the fork and
-build from the fork instead of working around it. Gaps seen so far:
-`--match` has AND only, no exclusion, and a recursive match over the
-battlemap library takes 6.6 seconds, about 3.5 times a direct read of
-the same tags. Issues are switched off on the fork, so gaps are recorded
-here until they are switched on.
+build from the fork instead of working around it. Its gaps are issues
+on this repo: #129 (no exclusion in `--match`) and #130 (a recursive match
+is about 3.5 times slower than reading the tags directly).
 
 **Still open:**
 
