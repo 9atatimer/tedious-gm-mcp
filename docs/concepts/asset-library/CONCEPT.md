@@ -114,6 +114,15 @@ answers an AND/NOT query in under 2 seconds; finding which files carry
 tags at all takes 1.7 seconds with `find -xattrname`. Finder appends a
 colour to a coloured tag's name, which a reader strips.
 
+**Owner, 2026-12-17:** the file-tags tool is `tag`. It is installed
+from Homebrew for now; the owner forked it to `9atatimer/tag` so its gaps
+can be fixed here. When a change to it is needed, make it in the fork and
+build from the fork instead of working around it. Gaps seen so far:
+`--match` has AND only, no exclusion, and a recursive match over the
+battlemap library takes 6.6 seconds, about 3.5 times a direct read of
+the same tags. Issues are switched off on the fork, so gaps are recorded
+here until they are switched on.
+
 **Still open:**
 
 - How a pick in the browsing page reaches the AI GM or the table.
