@@ -1,0 +1,89 @@
+# Asset library
+
+> **Phase:** 1 -- CONCEPT. Unfunded, non-binding, not a design record.
+> **Date:** 2026-12-16 **Author:** Todd (captured with AI assistance)
+
+## The idea
+
+A GM's assets sit on disk by the tens of thousands: battlemaps, tokens,
+portraits, scene art, music, ambience, sound effects. They are named by
+whoever sold them and organized by whoever unzipped them. Finding the
+right one means remembering which pack it came in. In the middle of a
+session there is no time for that.
+
+Tag the library by what is in each asset, and let anyone who needs an
+asset find it by what they want: a snowy cave at night, animated, no
+grid; a dwarf in heavy armor; rain on a tavern roof. The owner already
+built this for battlemaps (`SKETCH.battlemap-tag-browser.md`): a catalog
+of every file, edited by hand, and a page made from it that shows the
+library as cards and filters them by tags. The owner thinks the same
+problem holds for every kind of asset, and that it is a common one.
+
+It is a quality-of-life offering of the AI GM, and it serves two users.
+The AI GM uses it for its own purposes: when it sets a scene, dresses an
+NPC or cues a sound, it asks the library for what fits. The human uses it
+to see quickly what is available, and to pick one in a moment.
+
+Language models help keep the library. They help categorize an asset --
+reading its name and its folder, or looking at it -- and they help
+pre-process it and store it where it can be found again. Assets that do
+not exist yet come from pipelines: a map generated on demand, scene art,
+a battlemap split into a background and its props. Those go into the same
+library, tagged when they are made, so the next search finds them beside
+the bought ones.
+
+## Story sets
+
+| File                  | Theme                                                                              |
+| --------------------- | ---------------------------------------------------------------------------------- |
+| STORIES.the-gm.md     | the human looks over what is there and picks one in a moment                       |
+| STORIES.the-ai-gm.md  | the AI GM finds what it needs for its own work                                     |
+| STORIES.cataloging.md | models help describe the library, and the human stays in charge of the description |
+| STORIES.pipelines.md  | pre-processing, generated assets, and where everything is kept                     |
+
+## Notes
+
+**Settled by the owner, 2026-12-16** (in the sketch and in session):
+
+- Tags describe what is on an asset. Cataloging does not change the
+  files; grid, size and resolution belong to a later step, reprocessing.
+- The catalog is the one editable record. The browsing page is made from
+  it and never writes back.
+- Tags are flat and lowercase. Groups (terrain, climate, time and so on)
+  are only for display.
+- A tag read from a file or folder name is trusted. A tag guessed from the
+  picture is marked as guessed, so a human can review it.
+- Variants of one map -- grid or no grid, animated or still, one format or
+  another -- are one map with several files.
+- The browsing page works offline from the library itself, with nothing
+  installed and no server.
+- The idea covers every kind of on-disk asset, not only battlemaps:
+  maps, tokens, audio, whatever else is on disk.
+- It is an offering of the AI GM, for its own use and for the human's.
+- Language models assist with categorizing, pre-processing, and storing
+  and retrieving assets, including assets made on demand by pipelines.
+
+**Still open:**
+
+- Where the catalog lives: beside each library, in one place for all of
+  them, or both.
+- How a pick in the browsing page reaches the AI GM or the table.
+- Whether a model may look at bought art off the GM's machine.
+- How far pre-processing goes: grid detection, size in squares,
+  previews, removing duplicates.
+- Whether tags also go to the file system (macOS Finder tags) for Smart
+  Folders, as the sketch suggests.
+
+**Leans on:**
+
+- The owner's battlemap catalog and page, built 2026-12-16 for the Dansky
+  packs: 1,064 files, 219 maps, 33 packs. The page sits at the root of
+  the battlemap library (`Dropbox/Game Stuff/Battlemaps`, about 247 GB).
+- The other libraries in `Dropbox/Game Stuff`: tokens, sound effects,
+  art, Roll20 assets, many of them still zipped.
+- The asset library mirrored from Forge and symlinked into the Foundry
+  data directory (`docs/DEV-ENVIRONMENT.md`), and the `foundry-artwork`
+  skill's finding that art libraries are named, not tagged.
+- Map generation (`generate-map`), the scene-art lab (`lab/scene-art/`)
+  and the battlemap split (`docs/concepts/battlemap-split/`), which make
+  assets that would enter the library.
