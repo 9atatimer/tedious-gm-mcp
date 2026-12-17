@@ -48,14 +48,14 @@ context this record was derived from, not an authority for it.
 
 **Tradeoffs.**
 
-| Given up                          | Why it is worth it                                                                                                                                                                |
-| --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A tag hierarchy or a fixed schema | a flat word list is what a GM types and what a model can propose; groups are only for display                                                                                     |
-| The page writing tags back        | the assets stay the one record; nothing has two copies to reconcile                                                                                                               |
-| Live editing in the page          | the page needs no server and opens from disk                                                                                                                                      |
-| A model's guess counting as fact  | the GM sees which tags were guessed, and a guess never outranks a confirmed tag                                                                                                   |
-| The VTT's own tags and folders    | the library serves any VTT, and AI GM tooling is never written into a VTT world                                                                                                   |
-| A rich catalog from the start     | the first foundation is the operating system's own file tags, which already sit on every file and are already searched; a richer catalog comes later behind the same tags concern |
+| Given up                          | Why it is worth it                                                                                                                                                                     |
+| --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A tag hierarchy or a fixed schema | a flat word list is what a GM types and what a model can propose; groups are only for display                                                                                          |
+| The page writing tags back        | the assets stay the one record; nothing has two copies to reconcile                                                                                                                    |
+| Live editing in the page          | the page needs no server and opens from disk                                                                                                                                           |
+| A model's guess counting as fact  | the GM sees which tags were guessed, and a guess never outranks a confirmed tag                                                                                                        |
+| The VTT's own tags and folders    | the library serves any VTT, and AI GM tooling is never written into a VTT world                                                                                                        |
+| A rich catalog from the start     | the first foundation is the operating system's own file tags, which already sit on every file and need nothing kept in step; a richer catalog comes later behind the same tags concern |
 
 ## Goals
 
@@ -132,7 +132,8 @@ and where each came from, its variants, its facts and, for a made asset,
 its recipe. It is kept with the assets, not beside them. A file moved or
 renamed inside the library keeps its description, and a deleted file
 takes its description with it. Writing one asset's description cannot
-damage another's.
+damage another's. Some ways of copying a file drop its description; every
+workflow that copies an asset copies it in a way that keeps it.
 
 Every other view -- the browsing page, the AI GM's search, a report -- is
 made from the assets and can be thrown away and rebuilt. Only cataloging
@@ -261,15 +262,15 @@ it. No catalog data, tag or recipe is written into a VTT world.
 
 Each workflow is something the GM can ask an agent to do, or do by hand:
 
-| Workflow          | Does                                                                     |
-| ----------------- | ------------------------------------------------------------------------ |
-| Catalog a pack    | intake, from unpack to the review list                                   |
-| Review guesses    | walk the GM through guessed tags, least certain first                    |
-| Find an asset     | search for a need described in words, return a short list with reasons   |
-| Pre-process       | add facts and derived files to assets not yet done                       |
-| File a made asset | enter a pipeline's output with its tags, recipe and source               |
-| Rebuild the page  | remake the browsing page from the catalog                                |
-| Check the library | report files with no entry, entries with no file, and packs not verified |
+| Workflow          | Does                                                                            |
+| ----------------- | ------------------------------------------------------------------------------- |
+| Catalog a pack    | intake, from unpack to the review list                                          |
+| Review guesses    | walk the GM through guessed tags, least certain first                           |
+| Find an asset     | search for a need described in words, return a short list with reasons          |
+| Pre-process       | add facts and derived files to assets not yet done                              |
+| File a made asset | enter a pipeline's output with its tags, recipe and source                      |
+| Rebuild the page  | remake the browsing page from the catalog                                       |
+| Check the library | report files with no description, assets missing a file, and packs not verified |
 
 ## Behaviors
 
@@ -310,8 +311,8 @@ Each workflow is something the GM can ask an agent to do, or do by hand:
 | Unpacking stays inside the library | Given an archive whose entries point outside the library, When it is unpacked, Then nothing is written outside the library and the archive is reported                                            |
 | Unpacking never overwrites         | Given an archive holding a file whose path already exists, When it is unpacked, Then the existing file is unchanged and the clash is reported                                                     |
 | An incomplete archive is reported  | Given an archive whose files are partly absent from disk after unpacking, When the pack is verified, Then the missing files are reported by name and the pack is not cataloged as complete        |
-| A missing pack is reported         | Given a pack on disk with no catalog entries, When the library is checked, Then the pack is reported by name                                                                                      |
-| A missing file is reported         | Given a catalog entry whose file was deleted, When the library is checked, Then the entry is reported as missing                                                                                  |
+| A missing pack is reported         | Given a pack on disk whose files carry no description, When the library is checked, Then the pack is reported by name                                                                             |
+| A missing file is reported         | Given an asset one of whose variants or derived files was deleted, When the library is checked, Then the gone file is reported by name and the asset keeps its other files                        |
 | Pre-processing is idempotent       | Given an asset already pre-processed, When pre-processing runs again, Then nothing changes                                                                                                        |
 | A derived file names its source    | Given a preview made from a video, When it is cataloged, Then the entry names the video it was made from                                                                                          |
 | A made map is found                | Given the AI GM generated a map for `ruined temple jungle`, When anyone searches for `ruined temple`, Then that map is returned, marked as made                                                   |
@@ -319,6 +320,7 @@ Each workflow is something the GM can ask an agent to do, or do by hand:
 | Made assets can be left out        | Given made and bought caves, When the GM leaves made assets out, Then only bought caves show                                                                                                      |
 | A moved library still resolves     | Given a library moved to a new folder, When the page or a search runs from the new place, Then every entry resolves to its file                                                                   |
 | A renamed file keeps its tags      | Given a tagged file, When the GM renames it or moves it to another folder of the library, Then its tags are unchanged and a search finds it at its new place                                      |
+| A workflow's copy keeps its tags   | Given a tagged asset, When any workflow copies or moves it, Then the copy carries the same tags                                                                                                   |
 | A deleted index is rebuilt         | Given the page and every search index are deleted, When they are rebuilt from the library, Then every asset shows with the same tags as before                                                    |
 | A renamed library still resolves   | Given a library whose folder was renamed, When the page or a search runs from the renamed folder, Then every entry resolves to its file                                                           |
 | No catalog data in the VTT         | Given the AI GM puts a cataloged map on the table, When the VTT world is read, Then it holds no tag, recipe or catalog entry                                                                      |
@@ -466,23 +468,24 @@ AI GM's backend beside them. Nothing hosted.
 
 ## Key Decisions
 
-| Decision                                                                                                                                   | Rationale                                                                                                        | Origin                        |
-| ------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------- | ----------------------------- |
-| Cataloging describes and never changes files; grid, size and resolution are a later step                                                   | the library stays as bought; reprocessing can be redone                                                          | owner's sketch, 2026-12-16    |
-| The page is made from the assets' descriptions and never writes back                                                                       | one source of truth, nothing to reconcile                                                                        | owner's sketch, 2026-12-16    |
-| The page opens from disk, offline, with nothing installed                                                                                  | a GM opens it in a moment, on any machine that has the library                                                   | owner's sketch, 2026-12-16    |
-| Tags are flat and lowercase; groups are for display                                                                                        | the GM and a model can both write them                                                                           | owner's sketch, 2026-12-16    |
-| A tag read from a name is trusted; a guessed tag is shown as guessed                                                                       | a model's guess must be reviewable                                                                               | owner's sketch, 2026-12-16    |
-| Variants of one map are one map                                                                                                            | a GM picks a map, then a variant                                                                                 | owner's sketch, 2026-12-16    |
-| Tri-state chips: require, exclude, clear                                                                                                   | the GM narrows and removes with one control                                                                      | owner's sketch, 2026-12-16    |
-| The library covers every kind of on-disk asset, not only battlemaps                                                                        | the problem is the same for maps, tokens and audio                                                               | owner, 2026-12-16, in session |
-| It serves the AI GM's own work and the GM's quick pick                                                                                     | a quality-of-life offering of the AI GM for both                                                                 | owner, 2026-12-16, in session |
-| Models assist cataloging, pre-processing, and filing assets made on demand                                                                 | the library is too large to tag by hand, and made assets must be found again                                     | owner, 2026-12-16, in session |
-| The library names no VTT and nothing of it is written into a VTT world                                                                     | AI GM tooling is not part of the VTT                                                                             | owner, 2026-11-29, `AGENT.md` |
-| A rejected tag is kept as rejected                                                                                                         | a later model run must not undo the GM's review                                                                  | design draft, 2026-12-16      |
-| A catalog file beside the library is not the record; it can only drift from the files or be corrupted (reverses the sketch's catalog file) | an asset's description must stay with the asset                                                                  | owner, 2026-12-17, in session |
-| Tags (describing assets) and search (finding them) are two separate concerns                                                               | each can change how it works without the other                                                                   | owner, 2026-12-17, in session |
-| The first foundation for both is the operating system's own file tags; a database comes later behind the same tags concern                 | file tags already sit on every file and the GM's machine already searches them; nothing new must be kept in step | owner, 2026-12-17, in session |
+| Decision                                                                                                                                   | Rationale                                                                                                     | Origin                        |
+| ------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------- | ----------------------------- |
+| Cataloging describes and never changes an asset's content; grid, size and resolution are a later step                                      | the library stays as bought; reprocessing can be redone                                                       | owner's sketch, 2026-12-16    |
+| The page is made from the assets' descriptions and never writes back                                                                       | one source of truth, nothing to reconcile                                                                     | owner's sketch, 2026-12-16    |
+| The page opens from disk, offline, with nothing installed                                                                                  | a GM opens it in a moment, on any machine that has the library                                                | owner's sketch, 2026-12-16    |
+| Tags are flat and lowercase; groups are for display                                                                                        | the GM and a model can both write them                                                                        | owner's sketch, 2026-12-16    |
+| A tag read from a name is trusted; a guessed tag is shown as guessed                                                                       | a model's guess must be reviewable                                                                            | owner's sketch, 2026-12-16    |
+| Variants of one map are one map                                                                                                            | a GM picks a map, then a variant                                                                              | owner's sketch, 2026-12-16    |
+| Tri-state chips: require, exclude, clear                                                                                                   | the GM narrows and removes with one control                                                                   | owner's sketch, 2026-12-16    |
+| The library covers every kind of on-disk asset, not only battlemaps                                                                        | the problem is the same for maps, tokens and audio                                                            | owner, 2026-12-16, in session |
+| It serves the AI GM's own work and the GM's quick pick                                                                                     | a quality-of-life offering of the AI GM for both                                                              | owner, 2026-12-16, in session |
+| Models assist cataloging, pre-processing, and filing assets made on demand                                                                 | the library is too large to tag by hand, and made assets must be found again                                  | owner, 2026-12-16, in session |
+| The library names no VTT and nothing of it is written into a VTT world                                                                     | AI GM tooling is not part of the VTT                                                                          | owner, 2026-11-29, `AGENT.md` |
+| A rejected tag is kept as rejected                                                                                                         | a later model run must not undo the GM's review                                                               | design draft, 2026-12-16      |
+| A catalog file beside the library is not the record; it can only drift from the files or be corrupted (reverses the sketch's catalog file) | an asset's description must stay with the asset                                                               | owner, 2026-12-17, in session |
+| Tags (describing assets) and search (finding them) are two separate concerns                                                               | each can change how it works without the other                                                                | owner, 2026-12-17, in session |
+| The first foundation for both is the operating system's own file tags; a database comes later behind the same tags concern                 | file tags already sit on every file; nothing new must be kept in step                                         | owner, 2026-12-17, in session |
+| Search reads the tags itself, from the command line; the operating system's search index is not used                                       | the GM wants no part of the system's indexer; a direct read of the whole battlemap library answers in seconds | owner, 2026-12-17, in session |
 
 ## Open Questions
 
@@ -501,8 +504,9 @@ AI GM's backend beside them. Nothing hosted.
 - **Q7** Is "used this campaign" part of the library, or of campaign
   memory?
 - **Q8** Do file tags survive the sync of a library between the GM's
-  machines, and which copies drop them? The first foundation depends on
-  the answer.
+  machines? The sync service documents that it carries them; it has not
+  yet been seen on a second machine. The first foundation depends on the
+  answer. Which copies drop them is in the concept's 2026-12-17 spike.
 
 ## Rejections
 
@@ -510,7 +514,7 @@ AI GM's backend beside them. Nothing hosted.
 | ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
 | Tags, folders or journals in the VTT world      | AI GM tooling is never written into a VTT world (owner, 2026-11-29)                                         |
 | A catalog file beside the library as the record | it can only drift from the files or be corrupted (owner, 2026-12-17)                                        |
-| Encoding tags in file names                     | cataloging never changes files                                                                              |
+| Encoding tags in file names                     | it renames files, breaking every path that named them                                                       |
 | A tag hierarchy                                 | the owner chose flat tags; groups only display                                                              |
 | Editing tags in the page                        | the page would need to write, and it is a view, not the record                                              |
 | A server to browse the library                  | the page must open from disk with nothing installed                                                         |

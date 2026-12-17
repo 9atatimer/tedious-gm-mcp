@@ -47,8 +47,11 @@ the bought ones.
 
 - Tags describe what is on an asset. Cataloging does not change the
   files; grid, size and resolution belong to a later step, reprocessing.
+  (Since 2026-12-17 the tags sit on the files themselves; their content
+  is still unchanged.)
 - The catalog is the one editable record. The browsing page is made from
-  it and never writes back.
+  it and never writes back. (The catalog file was reversed on 2026-12-17,
+  below; the page still never writes back.)
 - Tags are flat and lowercase. Groups (terrain, climate, time and so on)
   are only for display.
 - A tag read from a file or folder name is trusted. A tag guessed from the
@@ -77,8 +80,9 @@ the bought ones.
 For the architecture record (not settled, the agent's reading): the
 file-tags way of keeping tags has to show a guessed or rejected tag and a
 map's variant group somehow, while the GM also sees the same tags in
-Finder; and it holds no recipe. Spotlight is the first way of searching,
-for the GM (Smart Folders) and for the AI GM.
+Finder; and it holds no recipe. Only Finder tags, Finder comments and
+star ratings sync through Dropbox (spike below), so anything beyond plain
+tags must fit in those.
 
 **Spike, 2026-12-17** (one question: can macOS file tags carry the
 library's tags, on Dropbox?). One Dansky pack, `Dark_Forest_Clearing_Free`
