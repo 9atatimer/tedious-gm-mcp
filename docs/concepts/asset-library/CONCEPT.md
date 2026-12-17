@@ -63,16 +63,31 @@ the bought ones.
 - Language models assist with categorizing, pre-processing, and storing
   and retrieving assets, including assets made on demand by pipelines.
 
+**Settled by the owner, 2026-12-17:**
+
+- A catalog file beside the library (the sketch's `catalog.csv`) is not
+  viable as the record: it can only drift from the files or be corrupted.
+- There are two concerns: tags (describing assets) and search (finding
+  them).
+- The MVP foundation for both is macOS's own file tags. When a richer
+  catalog is needed -- a SQLite database, holding far more than tags --
+  it comes in as another way of keeping the tags concern, and nothing
+  above it changes.
+
+For the architecture record (not settled, the agent's reading): the
+file-tags way of keeping tags has to show a guessed or rejected tag and a
+map's variant group somehow, while the GM also sees the same tags in
+Finder; and it holds no recipe. Spotlight is the first way of searching,
+for the GM (Smart Folders) and for the AI GM.
+
 **Still open:**
 
-- Where the catalog lives: beside each library, in one place for all of
-  them, or both.
 - How a pick in the browsing page reaches the AI GM or the table.
 - Whether a model may look at bought art off the GM's machine.
 - How far pre-processing goes: grid detection, size in squares,
   previews, removing duplicates.
-- Whether tags also go to the file system (macOS Finder tags) for Smart
-  Folders, as the sketch suggests.
+- Whether file tags survive the Dropbox sync between machines (the MVP
+  depends on it).
 
 **Leans on:**
 
