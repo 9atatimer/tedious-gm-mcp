@@ -107,6 +107,13 @@ away.
   webm. Spotlight records no size or length for webm (427 of the 1,064
   battlemap files), so webm previews and facts need pre-processing.
 
+**Owner, 2026-12-17:** no Spotlight. Tag search is a command-line tool
+of our own. Measured the same day: walking the battlemap library
+(58,866 files) and reading each file's tags directly, with no Spotlight,
+answers an AND/NOT query in under 2 seconds; finding which files carry
+tags at all takes 1.7 seconds with `find -xattrname`. Finder appends a
+colour to a coloured tag's name, which a reader strips.
+
 **Still open:**
 
 - How a pick in the browsing page reaches the AI GM or the table.
