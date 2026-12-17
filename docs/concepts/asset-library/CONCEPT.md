@@ -87,3 +87,12 @@ the bought ones.
 - Map generation (`generate-map`), the scene-art lab (`lab/scene-art/`)
   and the battlemap split (`docs/concepts/battlemap-split/`), which make
   assets that would enter the library.
+
+**Prior art, read 2026-12-17 at the owner's request** (`PRIOR_ART.*.md`):
+tag tools that leave files alone and keep their own catalog (TagStudio,
+TMSU, Hydrus), tags on the file itself (macOS Finder tags, Windows file
+streams, names and sidecars in TagSpaces, XMP sidecars), tags as folders
+(git-annex views), local AI labelling and search by description (Immich,
+PhotoPrism), and asset browsers inside Foundry. None of them marks a tag
+as a model's guess, groups variants of one map, or answers an AI's
+described need.
