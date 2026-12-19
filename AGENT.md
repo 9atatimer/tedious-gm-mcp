@@ -93,6 +93,9 @@ npm run pruefen            # must pass
 
 `build:release` order matters; `npm run build` alone does not bundle.
 
+`packages/battlemap-curator` is a Python (uv) package, not an npm
+workspace: its runbook and checks are in `docs/ops/battlemap-curator.md`.
+
 The pre-push hook runs the adherence gate (`scripts/adhere-pre-push.sh`):
 each pushed commit is judged against its merge-base with `origin/main` by
 the engine pinned in `gate.yml`'s `tools_ref`, and a lowered or not-run

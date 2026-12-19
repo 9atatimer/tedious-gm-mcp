@@ -20,18 +20,25 @@ and types.
 
 ## Run
 
-Run the steps in this order. Each step resumes where it stopped.
+Run the steps in this order. Each step resumes where it stopped. Give the
+originals folder before the step: `battlemap-curator --source <dir>
+inventory`, or set `BATTLEMAP_SOURCE`. The catalog records the folder it
+was built from and refuses another; when the intake folder moves (Dropbox
+can move between `~/Dropbox` and `~/Library/CloudStorage`), pass
+`--rebind-source` once.
+
+Checks, from `packages/battlemap-curator`: `uv run pytest`,
+`uv run ruff check src tests`, `uv run mypy` (CI runs the same).
 
 - `shasum -a 256` every original into `originals.sha256` (the inventory
   reads it; it is also the check that the originals did not change).
 - `battlemap-curator inventory` -- add new files to the catalog.
-- `battlemap-curator eval ~/.local/share/metal-racetrack/battlemaps` --
-  check the prompt on the 25-image reference set before a full run, and
-  after each prompt change. The set (`images/`, `reference_labels.psv`)
-  is the metal-racetrack eval's (tds-utils PR#967), kept outside this
-  public repo because it is Reddit content. `eval` prints the
-  counts and enforces nothing: the bar is label agreement of 46/50 or
-  better at the default two runs.
+- `battlemap-curator eval <set>` -- check the prompt on the 25-image
+  reference set before a full run, and after each prompt change. `<set>`
+  holds `images/` and `reference_labels.psv`, one `name|label|setting`
+  line per image; it is Reddit content, so it is kept outside this public
+  repo. `eval` prints the counts and enforces nothing: the bar is label
+  agreement of 46/50 or better at the default two runs.
 - `battlemap-curator classify` -- MTPLX, batches of 5. About 2.2 s per
   image with free memory, 5 s under memory pressure.
 - `battlemap-curator decide` -- assign each file an action: `copy`

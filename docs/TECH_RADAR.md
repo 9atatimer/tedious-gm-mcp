@@ -38,20 +38,20 @@ composition root, never imported by domain code.
 
 ## Trial
 
-| Category           | Technology                                           | Notes                                                                                          |
-| ------------------ | ---------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| LLM provider       | OpenRouter, through the OpenAI-compatible adapter    | For NPC voices only. Free tiers cap requests per day; plan a session's volume against the cap. |
-| NPC voice model    | baidu/ernie-5.5-flash-preview:free (OpenRouter)      | NPC dialog only, owner's ruling 2026-11-28. Never for coding (see Verboten).                   |
-| Image generation   | ComfyUI (local), with FLUX.1-schnell and SDXL graphs | Battlemaps and art; see the foundry-battlemap skill.                                           |
-| Architecture gate  | tds-utils adherence suite (`adhere`)                 | Declared per package; CI adoption is task-049.                                                 |
-| WebRTC transport   | werift                                               | The module's optional WebRTC path; websocket is the default.                                   |
-| Foundry world data | classic-level                                        | Reading Foundry's LevelDB stores.                                                              |
-| Language (tools)   | Python 3.12, uv                                      | `packages/battlemap-curator` only; never domain code the TypeScript packages share.            |
-| Arrays             | numpy                                                | The curator's grid maths.                                                                      |
-| Images             | Pillow                                               | The curator's thumbnails, EXIF and colour profiles.                                            |
-| Image I/O          | opencv-python-headless                               | The curator's full-size load and save.                                                         |
-| Inpainting         | torch with LaMa (big-lama, sha256-pinned)            | The curator's de-grid fill, local (MPS on the GM's Mac, CPU in CI).                            |
-| Vision model       | MTPLX serving Qwen4-35B-A3B                          | The curator's classifier, local. About 35 GB resident: one large model on the Mac at a time.   |
+| Category           | Technology                                           | Notes                                                                                                                                                                                   |
+| ------------------ | ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| LLM provider       | OpenRouter, through the OpenAI-compatible adapter    | For NPC voices only. Free tiers cap requests per day; plan a session's volume against the cap.                                                                                          |
+| NPC voice model    | baidu/ernie-5.5-flash-preview:free (OpenRouter)      | NPC dialog only, owner's ruling 2026-11-28. Never for coding (see Verboten).                                                                                                            |
+| Image generation   | ComfyUI (local), with FLUX.1-schnell and SDXL graphs | Battlemaps and art; see the foundry-battlemap skill.                                                                                                                                    |
+| Architecture gate  | tds-utils adherence suite (`adhere`)                 | Declared per package; CI adoption is task-049.                                                                                                                                          |
+| WebRTC transport   | werift                                               | The module's optional WebRTC path; websocket is the default.                                                                                                                            |
+| Foundry world data | classic-level                                        | Reading Foundry's LevelDB stores.                                                                                                                                                       |
+| Language (tools)   | Python 3.12, uv                                      | `packages/battlemap-curator` only; never domain code the TypeScript packages share.                                                                                                     |
+| Arrays             | numpy                                                | The curator's grid maths. The one row domain code may import: in-memory arrays, no I/O; curator only.                                                                                   |
+| Images             | Pillow                                               | The curator's thumbnails, EXIF and colour profiles.                                                                                                                                     |
+| Image I/O          | opencv-python-headless                               | The curator's full-size load and save.                                                                                                                                                  |
+| Inpainting         | torch with LaMa (big-lama, sha256-pinned)            | The curator's de-grid fill, local (MPS on the GM's Mac, CPU in CI).                                                                                                                     |
+| Vision model       | MTPLX serving Qwen4-35B-A3B                          | Image classification only (battlemap-curator); never for code or an agent that writes, reviews or runs code (see Verboten). About 35 GB resident: one large model on the Mac at a time. |
 
 ## Hold
 
