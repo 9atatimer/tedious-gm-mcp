@@ -1,0 +1,57 @@
+[project]
+name = "curator"
+version = "0.1.0"
+description = "Classify and de-grid the Reddit battlemaps with local models only (docs/ops/battlemap-curator.md)"
+requires-python = ">=3.11"
+dependencies = [
+    "numpy>=1.26",
+    "pillow>=10.0",
+    "opencv-python-headless>=4.9",
+    "torch>=2.4",
+]
+
+[project.scripts]
+battlemap-curator = "curator.cli:main"
+
+[dependency-groups]
+dev = [
+    "pytest>=8.0",
+    "ruff>=0.6",
+    "mypy>=1.11",
+]
+
+[build-system]
+requires = ["uv_build>=0.8,<0.9"]
+build-backend = "uv_build"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.mypy]
+strict = true
+python_version = "3.11"
+mypy_path = "src"
+packages = ["curator"]
+
+[[tool.mypy.overrides]]
+module = ["cv2", "torch"]
+ignore_missing_imports = true
+
+[tool.ruff]
+line-length = 88
+target-version = "py311"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+# CI runs on Linux, where PyPI's torch is the CUDA build (gigabytes, unused):
+# take the CPU wheel there. macOS takes PyPI's, which runs LaMa on MPS.
+[tool.uv.sources]
+torch = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux'" }]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
