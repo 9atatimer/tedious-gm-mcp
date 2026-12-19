@@ -1,7 +1,7 @@
 """The taxonomy, the batch prompt, and the model's answer.
 
-Pure. The label and setting definitions are the ones the metal-racetrack
-eval measured (tds-utils PR#967, battlemap findings), so that
+Pure. The label and setting definitions are the ones the battlemap eval
+measured, so that
 measured accuracy carries over; site and grid are added. Answers are scored
 by position, because models misspell long file names when they copy them.
 """

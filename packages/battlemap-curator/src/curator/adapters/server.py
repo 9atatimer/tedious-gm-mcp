@@ -1,8 +1,8 @@
 """The local MTPLX server: start it, ask it, stop it.
 
 MTPLX serves Qwen4-35B-A3B on :8020 (ComfyUI holds :8000). Thinking is off
-through the chat template, and temperature is 0, as in the metal-racetrack
-battlemap eval (tds-utils PR#967).
+through the chat template, and temperature is 0, as in the battlemap
+eval.
 """
 
 import json

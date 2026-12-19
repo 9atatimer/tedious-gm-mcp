@@ -2,7 +2,7 @@
 name = "curator"
 version = "0.1.0"
 description = "Classify and de-grid the Reddit battlemaps with local models only (docs/ops/battlemap-curator.md)"
-requires-python = ">=3.11"
+requires-python = ">=3.12"
 dependencies = [
     "numpy>=1.26",
     "pillow>=10.0",
@@ -30,7 +30,7 @@ addopts = "-q"
 
 [tool.mypy]
 strict = true
-python_version = "3.11"
+python_version = "3.12"
 mypy_path = "src"
 packages = ["curator"]
 
@@ -40,7 +40,7 @@ ignore_missing_imports = true
 
 [tool.ruff]
 line-length = 88
-target-version = "py311"
+target-version = "py312"
 src = ["src", "tests"]
 
 [tool.ruff.lint]

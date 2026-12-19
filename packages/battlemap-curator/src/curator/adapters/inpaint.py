@@ -65,7 +65,9 @@ class Lama:
 
         self._torch: Any = torch
         self._device = "mps" if torch.backends.mps.is_available() else "cpu"
-        self._model = torch.jit.load(  # type: ignore[no-untyped-call]
+        # Through the Any-typed handle: mypy reads torch.jit differently on the
+        # CPU wheel (Linux CI) and the PyPI one (macOS).
+        self._model = self._torch.jit.load(
             str(weights), map_location=self._device
         ).eval()
 

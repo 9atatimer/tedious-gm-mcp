@@ -27,6 +27,7 @@ CREATE TABLE IF NOT EXISTS images (
     outcome TEXT, reduction REAL, mask_fraction REAL, output TEXT
 );
 CREATE INDEX IF NOT EXISTS images_sha ON images(sha256);
+CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 """
 
 COLUMNS = (
@@ -77,6 +78,19 @@ class Catalog:
         )
         self._db.commit()
         return self.count() - before
+
+    def source(self) -> str | None:
+        """The originals folder this catalog was built from, resolved."""
+        row = self._db.execute("SELECT value FROM meta WHERE key='source'").fetchone()
+        return str(row[0]) if row else None
+
+    def bind_source(self, folder: str) -> None:
+        self._db.execute(
+            "INSERT INTO meta (key, value) VALUES ('source', ?)"
+            " ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+            (folder,),
+        )
+        self._db.commit()
 
     def names(self) -> set[str]:
         return {r[0] for r in self._db.execute("SELECT name FROM images")}

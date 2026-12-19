@@ -1,11 +1,11 @@
 """Image files: size, the model's small copy, full-size load and save.
 
-The model sees a JPEG no larger than 768 px on a side (the metal-racetrack
-eval, tds-utils PR#967: about 500 prompt tokens and no loss of label
-accuracy), cached in the data dir, one per file name, upright, with any
-transparency on white. The de-gridder works on the full-size image and
-refuses what a re-encode would change beyond the mask: an EXIF rotation, a
-16-bit image, or a colour profile other than sRGB.
+The model sees a JPEG no larger than 768 px on a side (the battlemap eval:
+about 500 prompt tokens and no loss of label accuracy), cached in the data
+dir, one per file name, upright, with any transparency on white. The
+de-gridder works on the full-size image and refuses what a re-encode would
+change beyond the mask: an EXIF rotation, a 16-bit image, or a colour
+profile other than sRGB.
 """
 
 import base64

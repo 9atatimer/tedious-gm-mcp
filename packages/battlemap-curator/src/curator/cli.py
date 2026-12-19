@@ -165,8 +165,8 @@ def _reference(root: Path) -> dict[str, tuple[str, str]]:
 
 
 def evaluate(root: Path, data: Path, runs: int) -> None:
-    """The prompt on the metal-racetrack reference set (tds-utils PR#967):
-    format and agreement."""
+    """The prompt on the battlemap reference set (`images/` plus
+    `reference_labels.psv`, name|label|setting lines): format and agreement."""
     ref = _reference(root)
     images = sorted(p for p in (root / "images").iterdir() if p.name in ref)
     server = Server(data / "logs" / "mtplx.log")
@@ -352,6 +352,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         default=Path(os.environ[SOURCE_ENV]) if os.environ.get(SOURCE_ENV) else None,
         help=f"the originals folder (default: ${SOURCE_ENV})",
     )
+    ap.add_argument(
+        "--rebind-source",
+        action="store_true",
+        help="accept a source other than the one the catalog was built from",
+    )
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("inventory")
     c = sub.add_parser("classify")
@@ -372,16 +377,30 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = ap.parse_args(argv)
 
     data = data_dir()
-    cat = Catalog(data / "catalog.db")
-    if args.source is None and args.cmd not in ("eval", "decide", "report"):
+    if args.cmd == "eval":
+        evaluate(args.root, data, args.runs)
+        return 0
+    needs_source = args.cmd not in ("decide", "report")
+    if needs_source and args.source is None:
         ap.error(f"--source or ${SOURCE_ENV} names the originals folder")
+    cat = Catalog(data / "catalog.db")
     source: Path = args.source or Path(".")
+    if needs_source:
+        # The catalog keys rows by file name: read them from the folder it
+        # was built from. A moved intake folder is accepted with
+        # --rebind-source.
+        folder, bound = str(source.resolve()), cat.source()
+        if bound is None or args.rebind_source:
+            cat.bind_source(folder)
+        elif bound != folder:
+            ap.error(
+                f"the catalog was built from {bound}, not {folder}; "
+                "pass --rebind-source if the folder moved"
+            )
     if args.cmd == "inventory":
         inventory(cat, source, data)
     elif args.cmd == "classify":
         classify(cat, source, data, args.limit, args.batch)
-    elif args.cmd == "eval":
-        evaluate(args.root, data, args.runs)
     elif args.cmd == "decide":
         decide(cat)
     elif args.cmd == "degrid":
