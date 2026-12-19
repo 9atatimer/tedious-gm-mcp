@@ -207,3 +207,33 @@ doing, mistakes included.
   simple-lama-inpainting pins Pillow 9.5 and numpy 1.26). DINOv2-small
   (Apache-2.0, 22M params) was downloaded to the lab's HF cache before
   the pause; nothing trained.
+- The owner's other session (fork "REMOTE[AI-GM] (train split-map model)")
+  fetched 12 packs into `$DATA/dd-assets/`. Verified here by reading each
+  pack's index: IDs 8LR9chxF, AoZzuJ9R, aTKzJfQ2, ebVnFQfI, Ew85uu2b,
+  ez95Z5vv, FGPTBith, fy6zyi64, Nzwm9mir, OvRKb6Qt, UzKDOeUr, XpMDQfBe.
+  Birdies Specials (OvRKb6Qt) is saved as `Birdies` with no extension.
+  Its report: Skront's Expanded Terrain (UkqzB555, 1,758 references) is
+  now two packs, Stone (Ew85uu2b) and Grass (ez95Z5vv), with the same
+  relative paths, so `make_twins.py` must remap it; coverage of pack
+  references with the remap: Divinity2Island 25%, FactorusWorkshop 22%,
+  GoblinCamp 39%, HarborofLindon 22%, HillofSorcery 28%. Not obtainable
+  free: Cassestereo Overhaul, Birdies Expansion One and Two, Birdies
+  Personal Assets, all Gnome Factory packs, vanillaplus. Lonely
+  Lighthouse and Deep Mine cost EUR 2 each (owner's call). Work stays
+  paused at the owner's word; nothing imported into Dungeondraft yet.
+- The fork then fetched Cassestereo Overhaul, free on the creator's Patreon
+  (`Cassastereo-Core-Overhaul.dungeondraft_pack`). The maps call it
+  JMdKovHe; the pack's ID is lgu0kWrq, with the same relative paths for
+  all 322 textures the maps use, so `make_twins.py` must remap it too. The
+  maps' manifests also list "vanillaplus" under lgu0kWrq; leave those
+  references unresolved. Coverage with both remaps, per the fork:
+  Divinity2Island 52%, FactorusWorkshop 40%, GoblinCamp 76%,
+  HarborofLindon 53%, HillofSorcery 28%. Still paused.
+- Session resumed after the remote session dropped; state matched the log
+  (13 packs in `dd-assets`, tree clean and pushed). Checked the packs
+  nobody had logged against the maps, by ID and by relative path:
+  `dd-assets-incoming/` (Birdies Biomes AdoukhQK, Essentials ORtrhcWi,
+  Fantasy Expansion RoQZ2wIn) and `~/Downloads` (CH-Forest-Demo kt201FMq,
+  FA Starter Pack v3.0 FA30DDXY). No map names their IDs; by path they
+  hold 3 of 3m1dQkUE's 306 references and 3 of FK6JxVwZ's 4. Not worth
+  importing. 3m1dQkUE is the largest missing pack by unique references.
