@@ -70,3 +70,12 @@ def test_a_different_source_is_refused_until_rebound(
     assert exit_.value.code == 2
     assert main(["--source", str(b), "--rebind-source", "inventory"]) == 0
     assert Catalog(data / "catalog.db").source() == str(b.resolve())
+
+
+def test_a_source_that_is_not_a_folder_is_refused_and_not_recorded(
+    data: Path, tmp_path: Path
+) -> None:
+    with pytest.raises(SystemExit) as exit_:
+        main(["--source", str(tmp_path / "typo"), "inventory"])
+    assert exit_.value.code == 2
+    assert not (data / "catalog.db").exists()

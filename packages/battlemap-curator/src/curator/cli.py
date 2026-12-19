@@ -383,6 +383,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     needs_source = args.cmd not in ("decide", "report")
     if needs_source and args.source is None:
         ap.error(f"--source or ${SOURCE_ENV} names the originals folder")
+    if needs_source and not args.source.is_dir():
+        ap.error(f"{args.source} is not a folder")
     cat = Catalog(data / "catalog.db")
     source: Path = args.source or Path(".")
     if needs_source:
