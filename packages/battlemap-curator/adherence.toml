@@ -1,0 +1,20 @@
+# adherence.toml -- battlemap-curator's declaration to the adherence suite
+# (tds-utils adherence skill).
+#
+# A Python tool (uv project) that classifies and de-grids the Reddit
+# battlemaps with local models: runbook docs/ops/battlemap-curator.md.
+# Domain is pure rules (file names, the taxonomy, the grid lattice, the
+# actions); adapters are I/O glue over SQLite, the MTPLX server, image
+# files and the inpainters; cli.py is the composition root.
+#
+# Left UNDECLARED: pyproject.toml and uv.lock hold no units. No [records]
+# and no [radar], as for the other packages here.
+
+[layers]
+domain = ["src/curator/domain/**"]
+adapters = ["src/curator/adapters/**", "bin/battlemap-curator"]
+"composition root" = ["src/curator/__init__.py", "src/curator/cli.py"]
+test = ["tests/**"]
+
+[runtimes]
+battlemap-curator = ["src/curator/**"]
