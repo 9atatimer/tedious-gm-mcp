@@ -1,0 +1,19 @@
+# adherence.toml -- battlemap-manifest's declaration to the adherence suite
+# (tds-utils adherence skill).
+#
+# A Python tool (uv project) that checks tag manifests against the battlemap
+# library: runbook docs/ops/battlemap-manifest.md. Domain is pure rules (tags,
+# manifest rows, the comparison); adapters read the folder tree and the macOS
+# file tags and print the report; cli.py is the composition root.
+#
+# Left UNDECLARED: pyproject.toml and uv.lock hold no units. No [records]
+# and no [radar], as for the other packages here.
+
+[layers]
+domain = ["src/battlemap_manifest/domain/**"]
+adapters = ["src/battlemap_manifest/adapters/**", "bin/battlemap-manifest"]
+"composition root" = ["src/battlemap_manifest/__init__.py", "src/battlemap_manifest/cli.py"]
+test = ["tests/**"]
+
+[runtimes]
+battlemap-manifest = ["src/battlemap_manifest/**"]

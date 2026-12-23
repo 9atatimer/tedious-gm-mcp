@@ -1,0 +1,38 @@
+[project]
+name = "battlemap-manifest"
+version = "0.1.0"
+description = "Check battlemap tag manifests against the library and its file tags (docs/ops/battlemap-manifest.md)"
+requires-python = ">=3.12"
+dependencies = []
+
+[project.scripts]
+battlemap-manifest = "battlemap_manifest.cli:main"
+
+[dependency-groups]
+dev = [
+    "pytest>=8.0",
+    "ruff>=0.6",
+    "mypy>=1.11",
+]
+
+[build-system]
+requires = ["uv_build>=0.8,<0.9"]
+build-backend = "uv_build"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.mypy]
+strict = true
+python_version = "3.12"
+mypy_path = "src"
+packages = ["battlemap_manifest"]
+
+[tool.ruff]
+line-length = 88
+target-version = "py312"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
