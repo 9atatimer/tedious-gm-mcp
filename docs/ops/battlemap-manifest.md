@@ -29,28 +29,43 @@ Checks, from `packages/battlemap-manifest`: `uv run pytest`,
 
 A file whose tags match its manifest is only counted, never listed.
 
-| Section                  | Finding     | Meaning                                                  |
-| ------------------------ | ----------- | -------------------------------------------------------- |
-| Red: fix it              | `INVALID`   | a row, or a whole manifest, that breaks the rules below  |
-|                          | `AMBIGUOUS` | one manifest lists the file twice                        |
-|                          | `MOVED`     | one `file_id` at two paths                               |
-|                          | `HELD`      | a nearer manifest has a bad row that may be this file's  |
-|                          | `LINK`      | a symbolic link; links are not followed                  |
-|                          | `CONFLICT`  | two manifests describe the file differently              |
-|                          | `DELTA`     | the file's tags differ from its manifest                 |
-|                          | `MISSING`   | a row whose file is not there, probably moved or renamed |
-|                          | `MISSED`    | a map file that no manifest covers                       |
-| Blue: **READY TO APPLY** | `READY`     | a manifest covers the file, and the file has no tags yet |
-| Amber: take a look       | `DUPLICATE` | two manifests describe the file, and they agree          |
+| Section                  | Finding     | Meaning                                                   |
+| ------------------------ | ----------- | --------------------------------------------------------- |
+| Red: fix it              | `INVALID`   | a row, or a whole manifest, that breaks the rules below   |
+|                          | `AMBIGUOUS` | one manifest lists the file twice                         |
+|                          | `MOVED`     | one `file_id` at two paths                                |
+|                          | `HELD`      | a nearer manifest has a bad row that may be this file's   |
+|                          | `LINK`      | a symbolic link; links are not followed                   |
+|                          | `IGNORED`   | a manifest lists a file that `manifest.ignore` leaves out |
+|                          | `CONFLICT`  | two manifests describe the file differently               |
+|                          | `DELTA`     | the file's tags differ from its manifest                  |
+|                          | `MISSING`   | a row whose file is not there, probably moved or renamed  |
+|                          | `MISSED`    | a map file that no manifest covers                        |
+| Blue: **READY TO APPLY** | `READY`     | a manifest covers the file, and the file has no tags yet  |
+| Amber: take a look       | `DUPLICATE` | two manifests describe the file, and they agree           |
+|                          | `UNUSED`    | a `manifest.ignore` pattern that matches nothing          |
 
-A file with an `INVALID`, `AMBIGUOUS`, `MOVED`, `HELD`, `LINK` or `CONFLICT`
-finding is never ready to apply. A farther manifest does not step in for a
+A file with an `INVALID`, `AMBIGUOUS`, `MOVED`, `HELD`, `LINK`, `IGNORED` or
+`CONFLICT` finding is never ready to apply. A farther manifest does not step in for a
 bad nearer row. When a bad row does not say which file it means (the wrong
 number of cells, a bad path), or the whole manifest cannot be read, every
 file below that manifest that only a farther one covers is `HELD`.
 
 Map files are `jpg`, `jpeg`, `png`, `webp`, `mp4`, `webm`, `mov`, `m4v` and
 `dd2vtt`. Hidden files and folders are skipped.
+
+## The ignore list
+
+`manifest.ignore`, at the library's root, names the files the check leaves
+out: previews, props, tokens. It follows the `.gitignore` rules (`**`, a
+trailing `/` for a folder, `!` to bring a file back, the last match wins) and
+is case-sensitive. A `manifest.ignore` in any other folder is not read.
+
+- The totals show how many map files it leaves out. A number that jumps means
+  a pattern is too broad.
+- A manifest is always read, even inside an ignored folder, so a file that is
+  both ignored and listed shows up as `IGNORED`.
+- A pattern that is not valid stops the check (exit status 2).
 
 ## The manifest
 

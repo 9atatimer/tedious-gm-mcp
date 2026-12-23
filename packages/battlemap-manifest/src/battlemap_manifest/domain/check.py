@@ -33,18 +33,20 @@ class Code(Enum):
     MOVED = "MOVED"
     HELD = "HELD"
     LINK = "LINK"
+    IGNORED = "IGNORED"
     CONFLICT = "CONFLICT"
     DELTA = "DELTA"
     MISSING = "MISSING"
     MISSED = "MISSED"
     READY = "READY"
     DUPLICATE = "DUPLICATE"
+    UNUSED = "UNUSED"
 
     @property
     def level(self) -> Level:
         if self is Code.READY:
             return Level.READY
-        return Level.AMBER if self is Code.DUPLICATE else Level.RED
+        return Level.AMBER if self in (Code.DUPLICATE, Code.UNUSED) else Level.RED
 
 
 @dataclass(frozen=True, slots=True)
@@ -63,6 +65,7 @@ class Finding:
 class Result:
     findings: tuple[Finding, ...]
     matched: int
+    ignored: int
 
     @property
     def failed(self) -> bool:
@@ -81,6 +84,8 @@ def check(
     files: Mapping[str, frozenset[str]],
     *,
     links: Sequence[str] = (),
+    ignored: Collection[str] = (),
+    unused: Sequence[str] = (),
 ) -> Result:
     """Judge every row and every file.
 
@@ -88,11 +93,16 @@ def check(
         manifests: Every manifest that applies to the library.
         files: Each file in the library, from its root, with its tags.
         links: Symbolic links in the library; they are reported, not followed.
+        ignored: Paths the owner left out of the check.
+        unused: Ignore patterns that match nothing.
     """
     on_disk = {nfc(p): frozenset(nfc(t) for t in tags) for p, tags in files.items()}
     findings, blocked = _unusable(manifests)
-    findings += [Finding(Code.LINK, nfc(link), ("not followed",)) for link in links]
-    blocked |= {nfc(link) for link in links}
+    left_out = {nfc(path) for path in ignored}
+    seen_links = {nfc(link) for link in links} - left_out
+    findings += [Finding(Code.LINK, link, ("not followed",)) for link in seen_links]
+    findings += [Finding(Code.UNUSED, pattern) for pattern in unused]
+    blocked |= seen_links
     nearest_first = sorted(manifests, key=lambda m: _depth(m.folder), reverse=True)
     rows_for: dict[str, list[Row]] = defaultdict(list)
     source: dict[str, Manifest] = {}
@@ -100,6 +110,10 @@ def check(
         for row in manifest.rows:
             rows_for[row.path].append(row)
             source.setdefault(row.path, manifest)
+    for path in left_out & rows_for.keys():
+        listed = ", ".join(row.where for row in rows_for[path])
+        findings.append(Finding(Code.IGNORED, path, (f"but listed at {listed}",)))
+    blocked |= left_out
     held = _held(nearest_first, source, blocked)
     findings += held
     blocked |= {f.path for f in held if f.path}
@@ -119,7 +133,8 @@ def check(
     )
     order = list(Code)
     findings.sort(key=lambda f: (order.index(f.code), f.path or ""))
-    return Result(tuple(findings), matched)
+    skipped = sum(is_map_file(path) for path in left_out & on_disk.keys())
+    return Result(tuple(findings), matched, skipped)
 
 
 def _depth(folder: str) -> int:

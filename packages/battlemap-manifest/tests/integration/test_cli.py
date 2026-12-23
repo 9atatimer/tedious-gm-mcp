@@ -121,6 +121,29 @@ def test_tags_are_read_for_any_file_a_row_names(
     assert "DELTA  a.gif" in capsys.readouterr().out
 
 
+def test_the_librarys_ignore_file_is_applied(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = library(tmp_path)
+    (root / "manifest.ignore").write_text("Missed.webp\nDiffers.webp\n*.typo\n")
+    assert run([str(root)], tags_of=fake(TAGS)) == 1
+    out = capsys.readouterr().out
+    assert "MISSED" not in out
+    assert "IGNORED  Coasts/Differs.webp" in out
+    assert "UNUSED  manifest.ignore:3  *.typo" in out
+    assert "red 1, ready to apply 1, amber 1, matched 1, ignored 2" in out
+
+
+@pytest.mark.parametrize("data", [b"!\n", b"\xff\xfe"])
+def test_an_ignore_file_that_cannot_be_used_stops_the_check(
+    tmp_path: Path, data: bytes, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = library(tmp_path)
+    (root / "manifest.ignore").write_bytes(data)
+    assert run([str(root)], tags_of=fake(TAGS)) == 2
+    assert "manifest.ignore" in capsys.readouterr().err
+
+
 def test_links_are_reported_and_never_followed(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

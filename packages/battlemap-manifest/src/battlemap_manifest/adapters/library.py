@@ -35,17 +35,22 @@ def list_files(root: Path) -> tuple[list[str], list[str]]:
 
 
 def read_file_tags(
-    root: Path, files: Sequence[str], named: Collection[str], tags_of: TagReader
+    root: Path,
+    files: Sequence[str],
+    named: Collection[str],
+    ignored: Collection[str],
+    tags_of: TagReader,
 ) -> dict[str, frozenset[str]]:
     """Each file with its tags.
 
     Tags are read for map files and for every file a row names; any other
-    file's are never compared with anything.
+    file's, and an ignored file's, are never compared with anything.
     """
-    return {
-        f: tags_of(root / f) if is_map_file(f) or nfc(f) in named else frozenset()
-        for f in files
-    }
+
+    def wanted(path: str) -> bool:
+        return nfc(path) not in ignored and (is_map_file(path) or nfc(path) in named)
+
+    return {f: tags_of(root / f) if wanted(f) else frozenset() for f in files}
 
 
 def read_manifest(path: Path, *, folder: str, name: str) -> Manifest:

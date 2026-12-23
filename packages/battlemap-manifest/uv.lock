@@ -74,6 +74,9 @@ wheels = [
 name = "battlemap-manifest"
 version = "0.1.0"
 source = { editable = "." }
+dependencies = [
+    { name = "pathspec" },
+]
 
 [package.dev-dependencies]
 dev = [
@@ -83,6 +86,7 @@ dev = [
 ]
 
 [package.metadata]
+requires-dist = [{ name = "pathspec", specifier = ">=1.0" }]
 
 [package.metadata.requires-dev]
 dev = [

@@ -205,3 +205,27 @@ def test_a_link_is_red_and_never_ready() -> None:
     result = check([rows], {}, links=["A.webp"])
     assert [(f.code, f.path) for f in result.findings] == [(Code.LINK, "A.webp")]
     assert result.failed
+
+
+def test_an_ignored_file_is_not_missed_but_is_counted() -> None:
+    files = {FILE: frozenset[str](), "notes.txt": frozenset[str]()}
+    result = check([], files, ignored=[FILE, "notes.txt"])
+    assert result.findings == ()
+    assert result.ignored == 1  # notes.txt was never going to be checked
+
+
+def test_an_ignored_file_that_a_manifest_lists_is_red_and_never_ready() -> None:
+    rows = parse(HEAD + ",A.webp,Coasts,map:a,\n", folder="", name="manifest.csv")
+    result = check([rows], {FILE: frozenset()}, ignored=[FILE])
+    assert [(f.code, f.level) for f in result.findings] == [(Code.IGNORED, Level.RED)]
+    assert "manifest.csv:2" in result.findings[0].details[0]
+
+
+def test_a_pattern_that_matches_nothing_is_amber() -> None:
+    result = check([], {}, unused=["manifest.ignore:3  *.typo"])
+    assert [(f.code, f.level) for f in result.findings] == [(Code.UNUSED, Level.AMBER)]
+    assert not result.failed
+
+
+def test_an_ignored_link_is_silent() -> None:
+    assert check([], {}, links=["A.webp"], ignored=["A.webp"]).findings == ()

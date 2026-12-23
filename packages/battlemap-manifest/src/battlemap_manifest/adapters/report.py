@@ -62,5 +62,5 @@ def render(result: Result, *, list_missed: bool, colour: bool) -> str:
         if lines and lines[-1]:
             lines.append("")
     totals = ", ".join(f"{level.value} {len(result.at(level))}" for level in Level)
-    lines.append(f"{totals}, matched {result.matched}")
+    lines.append(f"{totals}, matched {result.matched}, ignored {result.ignored}")
     return "\n".join(lines)

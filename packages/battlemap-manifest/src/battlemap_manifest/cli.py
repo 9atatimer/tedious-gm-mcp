@@ -12,6 +12,7 @@ from pathlib import Path
 
 from battlemap_manifest.adapters import library, report
 from battlemap_manifest.adapters.filetags import read_tags
+from battlemap_manifest.adapters.ignore import read_ignore
 from battlemap_manifest.domain.check import check
 
 
@@ -42,11 +43,19 @@ def run(argv: Sequence[str], *, tags_of: library.TagReader = read_tags) -> int:
         files, links = library.list_files(args.library)
         manifests = library.read_manifests(args.library, files, links, args.manifest)
         named = {row.path for manifest in manifests for row in manifest.rows}
-        tags = library.read_file_tags(args.library, files, named, tags_of)
+        ignore = read_ignore(args.library)
+        ignored = ignore.ignored({*files, *links, *named})
+        tags = library.read_file_tags(args.library, files, named, ignored, tags_of)
     except OSError as exc:
         print(report.printable(f"battlemap-manifest: {exc}"), file=sys.stderr)
         return 2
-    result = check(manifests, tags, links=links)
+    result = check(
+        manifests,
+        tags,
+        links=links,
+        ignored=ignored,
+        unused=ignore.unused([*files, *links]),
+    )
     colour = sys.stdout.isatty() and "NO_COLOR" not in os.environ
     print(report.render(result, list_missed=args.list_missed, colour=colour))
     return 1 if result.failed else 0
