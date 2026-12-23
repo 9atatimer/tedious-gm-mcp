@@ -9,6 +9,7 @@ import csv
 import io
 import re
 import unicodedata
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 COLUMNS = ("creator", "filename", "filepath", "tags", "file_id")
@@ -55,17 +56,13 @@ class Row:
     def where(self) -> str:
         return f"{self.manifest}:{self.line}"
 
-    def agrees_with(self, other: "Row") -> bool:
-        """Same content; a blank file_id against a filled one still agrees."""
-        ids = {self.file_id, other.file_id} - {""}
-        return (
-            self.creator == other.creator and self.tags == other.tags and len(ids) < 2
-        )
-
 
 @dataclass(frozen=True, slots=True)
 class Problem:
-    """A row, or a whole manifest, that cannot be used."""
+    """A row, or a whole manifest, that cannot be used.
+
+    `path` is None when it is not known which file, or files, it described.
+    """
 
     manifest: str
     line: int
@@ -124,6 +121,13 @@ def resolve(folder: str, filepath: str, filename: str) -> str | None:
     return nfc("/".join([*base, *parts, filename]))
 
 
+def agree(rows: Sequence[Row]) -> bool:
+    """Same content in every row; a blank file_id agrees with a filled one."""
+    ids = {row.file_id for row in rows} - {""}
+    content = {(row.creator, row.tags) for row in rows}
+    return len(content) == 1 and len(ids) < 2
+
+
 def parse(text: str, *, folder: str, name: str) -> Manifest:
     """Read one manifest.
 
@@ -131,8 +135,12 @@ def parse(text: str, *, folder: str, name: str) -> Manifest:
         text: The CSV text.
         folder: The manifest's folder from the library root; '' for the root.
         name: What to call the manifest in a report.
+
+    A manifest that is not well-formed CSV gives no rows at all: a stray quote
+    can swallow the rows after it, so none of them can be trusted.
     """
-    reader = csv.reader(io.StringIO(text, newline=""))
+    reader = csv.reader(io.StringIO(text, newline=""), strict=True)
+    line = 1
     rows: list[Row] = []
     problems: list[Problem] = []
     try:
@@ -150,13 +158,17 @@ def parse(text: str, *, folder: str, name: str) -> Manifest:
                     problems.append(parsed)
             line = reader.line_num + 1
     except csv.Error as exc:
-        problems.append(Problem(name, reader.line_num, f"not readable as CSV: {exc}"))
+        reason = f"not readable as CSV from here on: {exc}"
+        return Manifest(name, folder, (), (Problem(name, line, reason),))
     return Manifest(name, folder, tuple(rows), tuple(problems))
 
 
 def _row(cells: list[str], *, folder: str, name: str, line: int) -> Row | Problem:
     if len(cells) != len(COLUMNS):
         reason = f"{len(cells)} columns, not {len(COLUMNS)}"
+        return Problem(name, line, reason)
+    if any("\n" in cell or "\r" in cell for cell in cells):
+        reason = "a line break inside a cell: look for a stray quote"
         return Problem(name, line, reason)
     creator, filename, filepath, tag_text, file_id = cells
     path = resolve(folder, filepath, filename)

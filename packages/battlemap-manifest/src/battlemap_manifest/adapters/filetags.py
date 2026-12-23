@@ -5,6 +5,7 @@ import os
 import plistlib
 from functools import cache
 from pathlib import Path
+from xml.parsers.expat import ExpatError
 
 ATTRIBUTE = b"com.apple.metadata:_kMDItemUserTags"
 ENOATTR = 93  # macOS: the file has no such attribute
@@ -45,6 +46,8 @@ def read_tags(path: Path) -> frozenset[str]:
         return frozenset()
     try:
         tags = plistlib.loads(buffer.raw[:size])
-    except (plistlib.InvalidFileException, ValueError) as exc:
+    except (plistlib.InvalidFileException, ValueError, ExpatError) as exc:
         raise OSError(f"unreadable file tags on {path}: {exc}") from exc
-    return frozenset(str(tag).split("\n")[0] for tag in tags)
+    if not isinstance(tags, list) or not all(isinstance(t, str) for t in tags):
+        raise OSError(f"unreadable file tags on {path}: not a list of names")
+    return frozenset(tag.split("\n")[0] for tag in tags)

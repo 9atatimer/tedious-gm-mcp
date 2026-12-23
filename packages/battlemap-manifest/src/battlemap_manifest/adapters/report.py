@@ -13,7 +13,7 @@ TITLE = {
 }
 
 
-def _printable(text: str) -> str:
+def printable(text: str) -> str:
     """File names come from strangers: no control character is printed."""
     return "".join(c if c.isprintable() else "?" for c in text)
 
@@ -55,7 +55,7 @@ def render(result: Result, *, list_missed: bool, colour: bool) -> str:
     for level in Level:
         section = _section(level, result, list_missed=list_missed)
         for i, line in enumerate(section):
-            text = _printable(line)
+            text = printable(line)
             if i == 0 and colour:
                 text = f"\x1b[{COLOUR[level]}m{text}\x1b[0m"
             lines.append(text)

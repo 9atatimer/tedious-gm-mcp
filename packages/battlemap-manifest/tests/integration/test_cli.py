@@ -1,6 +1,8 @@
 """The command over a real folder tree; file tags come from a fake reader."""
 
 import os
+import plistlib
+import subprocess
 import sys
 from collections.abc import Mapping
 from pathlib import Path
@@ -108,11 +110,65 @@ def test_control_characters_in_names_never_reach_the_terminal(
     assert "\x1b" not in capsys.readouterr().out
 
 
+def test_tags_are_read_for_any_file_a_row_names(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = tmp_path / "Battlemaps"
+    root.mkdir()
+    (root / "a.gif").write_bytes(b"art")
+    (root / "manifest.csv").write_text(HEAD + ",a.gif,.,map:a,\n")
+    assert run([str(root)], tags_of=fake({"a.gif": {"map:other"}})) == 1
+    assert "DELTA  a.gif" in capsys.readouterr().out
+
+
+def test_links_are_reported_and_never_followed(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root, outside = tmp_path / "Battlemaps", tmp_path / "outside"
+    root.mkdir()
+    outside.mkdir()
+    (outside / "B.webp").write_bytes(b"art")
+    (root / "Pack").symlink_to(outside)
+    (root / "gone.webp").symlink_to(tmp_path / "nowhere")
+    assert run([str(root)], tags_of=fake({})) == 1
+    out = capsys.readouterr().out
+    assert "LINK  Pack" in out
+    assert "LINK  gone.webp" in out
+    assert "B.webp" not in out
+
+
+def test_an_error_never_sends_control_characters_to_the_terminal(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = tmp_path / "Battlemaps"
+    root.mkdir()
+    (root / "a\x1b[2J.webp").write_bytes(b"art")
+
+    def broken(path: Path) -> frozenset[str]:
+        raise OSError(f"unreadable file tags on {path}")
+
+    assert run([str(root)], tags_of=broken) == 2
+    assert "\x1b" not in capsys.readouterr().err
+
+
+@pytest.mark.skipif(sys.platform != "darwin", reason="macOS file tags")
+@pytest.mark.parametrize(
+    "data",
+    [b"junk", b"<?xml version='1.0'?><plist>", plistlib.dumps(5), plistlib.dumps([5])],
+)
+def test_damaged_file_tags_are_an_error_that_names_the_file(
+    tmp_path: Path, data: bytes
+) -> None:
+    art = tmp_path / "a.webp"
+    art.write_bytes(b"art")
+    name = "com.apple.metadata:_kMDItemUserTags"
+    subprocess.run(["xattr", "-wx", name, data.hex(), os.fspath(art)], check=True)
+    with pytest.raises(OSError, match="a.webp"):
+        read_tags(art)
+
+
 @pytest.mark.skipif(sys.platform != "darwin", reason="macOS file tags")
 def test_reads_real_file_tags_without_their_colour(tmp_path: Path) -> None:
-    import plistlib
-    import subprocess
-
     art = tmp_path / "a.webp"
     art.write_bytes(b"art")
     assert read_tags(art) == frozenset()

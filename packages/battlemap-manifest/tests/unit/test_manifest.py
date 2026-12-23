@@ -84,3 +84,16 @@ def test_a_creator_with_no_usable_letters_is_invalid() -> None:
 def test_accents_match_in_both_unicode_forms() -> None:
     text = HEAD + ",Cafe\u0301.webp,.,map:a,\n"
     assert parse(text, folder="", name="m").rows[0].path == "Caf\u00e9.webp"
+
+
+@pytest.mark.parametrize(
+    "rows",
+    [
+        ',A.webp,.,map:a,"id:1\n,B.webp,.,map:b,\n',  # never closed
+        ',A.webp,.,map:a,"id:1\n,B.webp,.,map:b,"\n',  # closed a row too late
+    ],
+)
+def test_a_stray_quote_never_swallows_rows_in_silence(rows: str) -> None:
+    parsed = parse(HEAD + rows, folder="", name="m")
+    assert parsed.rows == ()
+    assert [p.line for p in parsed.problems] == [2]

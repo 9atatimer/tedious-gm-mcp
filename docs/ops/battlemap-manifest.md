@@ -34,6 +34,8 @@ A file whose tags match its manifest is only counted, never listed.
 | Red: fix it              | `INVALID`   | a row, or a whole manifest, that breaks the rules below  |
 |                          | `AMBIGUOUS` | one manifest lists the file twice                        |
 |                          | `MOVED`     | one `file_id` at two paths                               |
+|                          | `HELD`      | a nearer manifest has a bad row that may be this file's  |
+|                          | `LINK`      | a symbolic link; links are not followed                  |
 |                          | `CONFLICT`  | two manifests describe the file differently              |
 |                          | `DELTA`     | the file's tags differ from its manifest                 |
 |                          | `MISSING`   | a row whose file is not there, probably moved or renamed |
@@ -41,8 +43,11 @@ A file whose tags match its manifest is only counted, never listed.
 | Blue: **READY TO APPLY** | `READY`     | a manifest covers the file, and the file has no tags yet |
 | Amber: take a look       | `DUPLICATE` | two manifests describe the file, and they agree          |
 
-A file with an `INVALID`, `AMBIGUOUS`, `MOVED` or `CONFLICT` row is never
-ready to apply. A farther manifest does not step in for a bad nearer row.
+A file with an `INVALID`, `AMBIGUOUS`, `MOVED`, `HELD`, `LINK` or `CONFLICT`
+finding is never ready to apply. A farther manifest does not step in for a
+bad nearer row. When a bad row does not say which file it means (the wrong
+number of cells, a bad path), or the whole manifest cannot be read, every
+file below that manifest that only a farther one covers is `HELD`.
 
 Map files are `jpg`, `jpeg`, `png`, `webp`, `mp4`, `webm`, `mov`, `m4v` and
 `dd2vtt`. Hidden files and folders are skipped.

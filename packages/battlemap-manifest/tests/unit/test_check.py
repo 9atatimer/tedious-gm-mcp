@@ -161,3 +161,47 @@ def test_red_fails_and_amber_or_ready_do_not() -> None:
     assert ready.failed
     rows = parse(HEAD + ",A.webp,.,map:a,\n", folder="", name="m")
     assert not check([rows], {"A.webp": frozenset()}).failed
+
+
+def test_file_ids_that_differ_conflict_even_behind_a_blank_one() -> None:
+    manifests = {
+        "": ",A.webp,C/D,map:a,id:1\n",
+        "C": ",A.webp,D,map:a,id:2\n",
+        "C/D": ",A.webp,.,map:a,\n",
+    }
+    assert run(manifests, {"C/D/A.webp": set()}) == [(Code.CONFLICT, "C/D/A.webp")]
+
+
+def test_a_nearer_row_that_names_no_file_holds_back_the_farther_manifest() -> None:
+    manifests = {
+        "": ",A.webp,Coasts,map:old,\n,B.webp,Else,map:b,\n",
+        "Coasts": ",A.webp,.,map:new,forest,\n",  # an unquoted comma
+    }
+    result = findings(manifests, {FILE: set(), "Else/B.webp": set()})
+    assert [(f.code, f.path) for f in result] == [
+        (Code.INVALID, None),
+        (Code.HELD, FILE),
+        (Code.READY, "Else/B.webp"),
+    ]
+
+
+def test_a_nearer_manifest_with_bad_columns_holds_back_the_farther_one() -> None:
+    root = parse(HEAD + ",A.webp,Coasts,map:old,\n", folder="", name="manifest.csv")
+    bad = parse("name\nA\n", folder="Coasts", name="Coasts/manifest.csv")
+    result = check([root, bad], {FILE: frozenset()})
+    assert [f.code for f in result.findings] == [Code.INVALID, Code.HELD]
+
+
+def test_a_bad_row_holds_back_nothing_its_own_manifest_lists_well() -> None:
+    rows = ",A.webp,Coasts,map:a,\n,B.webp,.,map:b,oops,\n"
+    assert run({"": rows}, {FILE: set()}) == [
+        (Code.INVALID, None),
+        (Code.READY, FILE),
+    ]
+
+
+def test_a_link_is_red_and_never_ready() -> None:
+    rows = parse(HEAD + ",A.webp,.,map:a,\n", folder="", name="m")
+    result = check([rows], {}, links=["A.webp"])
+    assert [(f.code, f.path) for f in result.findings] == [(Code.LINK, "A.webp")]
+    assert result.failed

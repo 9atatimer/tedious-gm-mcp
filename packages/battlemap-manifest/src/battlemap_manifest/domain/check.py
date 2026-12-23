@@ -2,15 +2,17 @@
 
 The tags on a file are the record; a manifest is a proposal. A file whose
 row is invalid, repeated or moved has no winner: a farther manifest never
-steps in for it.
+steps in for it. When a manifest has a bad row that names no file, nobody
+knows which file it meant, so every file below that manifest that only a
+farther one covers is held back.
 """
 
 from collections import defaultdict
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from enum import Enum
 
-from battlemap_manifest.domain.manifest import Manifest, Row, nfc
+from battlemap_manifest.domain.manifest import Manifest, Row, agree, nfc
 
 MAP_EXTENSIONS = frozenset(
     {"jpg", "jpeg", "png", "webp", "mp4", "webm", "mov", "m4v", "dd2vtt"}
@@ -29,6 +31,8 @@ class Code(Enum):
     INVALID = "INVALID"
     AMBIGUOUS = "AMBIGUOUS"
     MOVED = "MOVED"
+    HELD = "HELD"
+    LINK = "LINK"
     CONFLICT = "CONFLICT"
     DELTA = "DELTA"
     MISSING = "MISSING"
@@ -72,19 +76,33 @@ def is_map_file(path: str) -> bool:
     return path.rpartition(".")[2].lower() in MAP_EXTENSIONS
 
 
-def check(manifests: Sequence[Manifest], files: Mapping[str, frozenset[str]]) -> Result:
+def check(
+    manifests: Sequence[Manifest],
+    files: Mapping[str, frozenset[str]],
+    *,
+    links: Sequence[str] = (),
+) -> Result:
     """Judge every row and every file.
 
     Args:
         manifests: Every manifest that applies to the library.
         files: Each file in the library, from its root, with its tags.
+        links: Symbolic links in the library; they are reported, not followed.
     """
     on_disk = {nfc(p): frozenset(nfc(t) for t in tags) for p, tags in files.items()}
     findings, blocked = _unusable(manifests)
+    findings += [Finding(Code.LINK, nfc(link), ("not followed",)) for link in links]
+    blocked |= {nfc(link) for link in links}
+    nearest_first = sorted(manifests, key=lambda m: _depth(m.folder), reverse=True)
     rows_for: dict[str, list[Row]] = defaultdict(list)
-    for manifest in sorted(manifests, key=_depth, reverse=True):  # nearest first
+    source: dict[str, Manifest] = {}
+    for manifest in nearest_first:
         for row in manifest.rows:
             rows_for[row.path].append(row)
+            source.setdefault(row.path, manifest)
+    held = _held(nearest_first, source, blocked)
+    findings += held
+    blocked |= {f.path for f in held if f.path}
 
     matched = 0
     for path, rows in rows_for.items():
@@ -104,8 +122,33 @@ def check(manifests: Sequence[Manifest], files: Mapping[str, frozenset[str]]) ->
     return Result(tuple(findings), matched)
 
 
-def _depth(manifest: Manifest) -> int:
-    return len(manifest.folder.split("/")) if manifest.folder else 0
+def _depth(folder: str) -> int:
+    return len(folder.split("/")) if folder else 0
+
+
+def _held(
+    nearest_first: Sequence[Manifest],
+    source: Mapping[str, Manifest],
+    blocked: Collection[str],
+) -> list[Finding]:
+    """Files whose row may be overridden by a nearer row that names no file."""
+    unsure = [m for m in nearest_first if any(p.path is None for p in m.problems)]
+    return [
+        Finding(
+            Code.HELD,
+            path,
+            (f"{doubt.name} is nearer and has a bad row that may be this file's",),
+        )
+        for path, used in source.items()
+        if path not in blocked
+        for doubt in [m for m in unsure if _overrides(m, used, path)][:1]
+    ]
+
+
+def _overrides(doubt: Manifest, used: Manifest, path: str) -> bool:
+    """Whether `doubt` is nearer to the file than the manifest in use."""
+    nearer = _depth(doubt.folder) > _depth(used.folder)
+    return nearer and path.startswith(f"{nfc(doubt.folder)}/")
 
 
 def _unusable(manifests: Iterable[Manifest]) -> tuple[list[Finding], set[str]]:
@@ -150,14 +193,14 @@ def _judge(
         listed = ", ".join(row.where for row in rows)
         return [Finding(Code.MISSING, path, (f"listed at {listed}",))]
     found: list[Finding] = []
-    agree = all(row.agrees_with(nearest) for row in rows)
-    if not agree:
+    same = agree(rows)
+    if not same:
         found.append(Finding(Code.CONFLICT, path, _differences(rows)))
     if on_file and on_file != nearest.file_tags:
         found.append(Finding(Code.DELTA, path, _delta(nearest, on_file)))
-    if not on_file and agree:
+    if not on_file and same:
         found.append(Finding(Code.READY, path, tags=nearest.file_tags))
-    if agree and len(rows) > 1:
+    if same and len(rows) > 1:
         listed = ", ".join(row.where for row in rows)
         found.append(Finding(Code.DUPLICATE, path, (f"same in {listed}",)))
     return found
