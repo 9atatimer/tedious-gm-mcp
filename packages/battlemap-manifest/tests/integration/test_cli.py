@@ -134,6 +134,16 @@ def test_the_librarys_ignore_file_is_applied(
     assert "red 1, ready to apply 1, amber 1, matched 1, ignored 2" in out
 
 
+def test_a_linked_ignore_file_is_not_followed(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = library(tmp_path)
+    (tmp_path / "outside").write_text("*\n")
+    (root / "manifest.ignore").symlink_to(tmp_path / "outside")
+    assert run([str(root)], tags_of=fake(TAGS)) == 2
+    assert "manifest.ignore is a link" in capsys.readouterr().err
+
+
 @pytest.mark.parametrize("data", [b"!\n", b"\xff\xfe"])
 def test_an_ignore_file_that_cannot_be_used_stops_the_check(
     tmp_path: Path, data: bytes, capsys: pytest.CaptureFixture[str]

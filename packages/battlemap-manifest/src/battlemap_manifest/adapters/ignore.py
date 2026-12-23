@@ -1,36 +1,78 @@
-"""manifest.ignore: which library files the check leaves out, by .gitignore rules."""
+"""manifest.ignore: which library files the check leaves out, by .gitignore rules.
 
+pathspec reads each pattern. How patterns combine is done here, because its own
+lists differ from git when a `!` meets an ignored folder: git decides each
+folder first, and nothing inside an ignored folder comes back.
+"""
+
+import re
 from collections.abc import Collection
 from dataclasses import dataclass
 from pathlib import Path
 
-from pathspec import GitIgnoreSpec
 from pathspec.patterns.gitignore.base import GitIgnorePatternError
+from pathspec.patterns.gitignore.spec import GitIgnoreSpecPattern
 
 from battlemap_manifest.domain.manifest import nfc
 
 IGNORE = "manifest.ignore"
+SLASH = "ps_d"  # pathspec's name for the slash after a matched folder
+
+
+@dataclass(frozen=True, slots=True)
+class Pattern:
+    """One line of the list. `include` is False for a `!` line."""
+
+    where: str
+    include: bool
+    regex: re.Pattern[str]
+
+    def names(self, path: str) -> bool:
+        """Whether it names this path itself, not only a folder around it.
+
+        A folder's path ends in '/'.
+        """
+        for match in self.regex.finditer(path):
+            if not match.groupdict().get(SLASH):
+                # 'Pack/**' matches all of 'Pack/' but names only what is in it.
+                return not (path.endswith("/") and match.end() == len(path))
+            if match.end(SLASH) == len(path):
+                return True
+        return False
 
 
 @dataclass(frozen=True, slots=True)
 class IgnoreList:
-    """One spec for the whole list, and one per pattern with where it stands."""
-
-    whole: GitIgnoreSpec
-    each: tuple[tuple[str, GitIgnoreSpec], ...]
+    patterns: tuple[Pattern, ...]
 
     def ignored(self, paths: Collection[str]) -> frozenset[str]:
-        """The paths left out, in Unicode NFC. The last matching pattern wins."""
-        return frozenset(nfc(p) for p in paths if self.whole.match_file(nfc(p)))
+        """The paths left out, in Unicode NFC."""
+        folders: dict[str, bool] = {"": False}
+        return frozenset(
+            nfc(path) for path in paths if self._leaves_out(nfc(path), folders)
+        )
 
     def unused(self, paths: Collection[str]) -> tuple[str, ...]:
         """The patterns that match none of the paths, with their lines."""
-        known = [nfc(p) for p in paths]
+        known = [nfc(path) for path in paths]
         return tuple(
-            where
-            for where, spec in self.each
-            if not any(p.match_file(k) for p in spec.patterns for k in known)
+            pattern.where
+            for pattern in self.patterns
+            if not any(pattern.regex.search(path) for path in known)
         )
+
+    def _leaves_out(self, path: str, folders: dict[str, bool]) -> bool:
+        """`folders` remembers each folder's answer."""
+        parent = path.rstrip("/").rpartition("/")[0]
+        parent += "/" if parent else ""
+        if parent not in folders:
+            folders[parent] = self._leaves_out(parent, folders)
+        if folders[parent]:
+            return True
+        for pattern in reversed(self.patterns):  # the last match wins
+            if pattern.names(path):
+                return pattern.include
+        return False
 
 
 def parse_ignore(text: str) -> IgnoreList:
@@ -39,22 +81,26 @@ def parse_ignore(text: str) -> IgnoreList:
     Raises:
         OSError: A pattern is not valid. The list is never applied in part.
     """
-    lines = nfc(text).splitlines()
-    each: list[tuple[str, GitIgnoreSpec]] = []
-    for number, line in enumerate(lines, 1):
-        if not line.strip() or line.startswith("#"):
-            continue
+    patterns: list[Pattern] = []
+    for number, line in enumerate(nfc(text).splitlines(), 1):
         try:
-            each.append(
-                (f"{IGNORE}:{number}  {line}", GitIgnoreSpec.from_lines([line]))
-            )
-        except GitIgnorePatternError as exc:
+            parsed = GitIgnoreSpecPattern(line)
+        except (GitIgnorePatternError, re.error) as exc:
             raise OSError(f"{IGNORE}:{number} bad pattern '{line}'") from exc
-    return IgnoreList(GitIgnoreSpec.from_lines(lines), tuple(each))
+        if parsed.include is not None and parsed.regex is not None:
+            where = f"{IGNORE}:{number}  {line}"
+            patterns.append(Pattern(where, parsed.include, parsed.regex))
+    return IgnoreList(tuple(patterns))
 
 
 def read_ignore(root: Path) -> IgnoreList:
-    """The library's own list; without one, nothing is left out."""
+    """The library's own list; without one, nothing is left out.
+
+    Raises:
+        OSError: The list is a link, or cannot be read or used.
+    """
+    if (root / IGNORE).is_symlink():
+        raise OSError(f"{IGNORE} is a link; links are not followed")
     try:
         text = (root / IGNORE).read_text(encoding="utf-8-sig")
     except FileNotFoundError:

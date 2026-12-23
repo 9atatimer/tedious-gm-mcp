@@ -50,3 +50,22 @@ def test_an_empty_list_ignores_nothing() -> None:
 def test_a_bad_pattern_is_an_error_that_names_its_line() -> None:
     with pytest.raises(OSError, match="manifest.ignore:2"):
         parse_ignore("a\n!\n")
+
+
+@pytest.mark.parametrize("pattern", ["[Day-Night] Tavern/", "Maps [z-a]/"])
+def test_a_reversed_range_is_a_bad_pattern(pattern: str) -> None:
+    with pytest.raises(OSError, match="manifest.ignore:1"):
+        parse_ignore(pattern + "\n")
+
+
+@pytest.mark.parametrize(
+    "patterns",
+    ["!*.webp\nPack/", "Pack/\n!Pack/keep.webp", "Pack/\n!Pack/**", "Pack/*\n!Pack/"],
+)
+def test_nothing_inside_an_ignored_folder_comes_back(patterns: str) -> None:
+    assert parse_ignore(patterns).ignored(["Pack/keep.webp"])
+
+
+def test_a_folder_that_comes_back_brings_its_files() -> None:
+    found = parse_ignore("/*\n!/Pack/\n").ignored(["Pack/a.webp", "b.webp"])
+    assert found == {"b.webp"}
