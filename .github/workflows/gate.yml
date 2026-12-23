@@ -88,6 +88,32 @@ jobs:
       - name: Types
         run: uv run mypy
 
+  # battlemap-manifest is a second Python (uv) package, standard library only.
+  battlemap-manifest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: packages/battlemap-manifest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: '3.12'
+
+      - name: Install
+        run: uv sync --locked
+
+      - name: Tests
+        run: uv run pytest
+
+      - name: Lint
+        run: uv run ruff check src tests
+
+      - name: Types
+        run: uv run mypy
+
   # The architectural adherence gate (tds-utils adherence skill). The
   # reusable workflow and tools_ref both follow 9atatimer/workflows main,
   # which moves only on a tds-utils release. scripts/adhere-pre-push.sh
@@ -105,7 +131,7 @@ jobs:
       ADHERENCE_OP_SA_TOKEN: ${{ secrets.ADHERENCE_OP_SA_TOKEN }}
 
   gate:
-    needs: [test, battlemap-curator, adherence]
+    needs: [test, battlemap-curator, battlemap-manifest, adherence]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 2

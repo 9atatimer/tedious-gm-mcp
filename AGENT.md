@@ -95,6 +95,7 @@ npm run pruefen            # must pass
 
 `packages/battlemap-curator` is a Python (uv) package, not an npm
 workspace: its runbook and checks are in `docs/ops/battlemap-curator.md`.
+So is `packages/battlemap-manifest` (`docs/ops/battlemap-manifest.md`).
 
 The pre-push hook runs the adherence gate (`scripts/adhere-pre-push.sh`):
 each pushed commit is judged against its merge-base with `origin/main` by
