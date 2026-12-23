@@ -137,6 +137,21 @@ def test_links_are_reported_and_never_followed(
     assert "B.webp" not in out
 
 
+def test_a_linked_manifest_holds_back_the_farther_one(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = tmp_path / "Battlemaps"
+    (root / "Coasts").mkdir(parents=True)
+    (root / "Coasts" / "A.webp").write_bytes(b"art")
+    (root / "manifest.csv").write_text(HEAD + ",A.webp,Coasts,map:old,\n")
+    (tmp_path / "new.csv").write_text(HEAD + ",A.webp,.,map:new,\n")
+    (root / "Coasts" / "manifest.csv").symlink_to(tmp_path / "new.csv")
+    assert run([str(root)], tags_of=fake({})) == 1
+    out = capsys.readouterr().out
+    assert "HELD  Coasts/A.webp" in out
+    assert "ready to apply 0" in out
+
+
 def test_an_error_never_sends_control_characters_to_the_terminal(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -154,7 +169,15 @@ def test_an_error_never_sends_control_characters_to_the_terminal(
 @pytest.mark.skipif(sys.platform != "darwin", reason="macOS file tags")
 @pytest.mark.parametrize(
     "data",
-    [b"junk", b"<?xml version='1.0'?><plist>", plistlib.dumps(5), plistlib.dumps([5])],
+    [
+        b"junk",
+        b"<?xml version='1.0'?><plist>",
+        plistlib.dumps(5),
+        plistlib.dumps([5]),
+        b"<?xml version='1.0'?><plist><date>x</date></plist>",
+        b"<?xml version='1.0' encoding='nope'?><plist></plist>",
+        b"<?xml version='1.0'?><plist><key>k</key></plist>",
+    ],
 )
 def test_damaged_file_tags_are_an_error_that_names_the_file(
     tmp_path: Path, data: bytes

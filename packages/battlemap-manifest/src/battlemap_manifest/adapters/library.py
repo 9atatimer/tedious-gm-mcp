@@ -57,12 +57,21 @@ def read_manifest(path: Path, *, folder: str, name: str) -> Manifest:
 
 
 def read_manifests(
-    root: Path, files: Sequence[str], extra: Sequence[Path]
+    root: Path, files: Sequence[str], links: Sequence[str], extra: Sequence[Path]
 ) -> list[Manifest]:
-    """The library's manifests, then each extra one as if it sat at the root."""
+    """The library's manifests, then each extra one as if it sat at the root.
+
+    A manifest that is a link is not read, but it still counts as a bad one:
+    a farther manifest must not step in for it.
+    """
     inside = [
         read_manifest(root / f, folder=f.rpartition("/")[0], name=f)
         for f in files
         if f.rpartition("/")[2] == MANIFEST
     ]
-    return inside + [read_manifest(p, folder="", name=str(p)) for p in extra]
+    linked = [
+        Manifest(f, f.rpartition("/")[0], (), (Problem(f, 1, "a link; not read"),))
+        for f in links
+        if f.rpartition("/")[2] == MANIFEST
+    ]
+    return inside + linked + [read_manifest(p, folder="", name=str(p)) for p in extra]

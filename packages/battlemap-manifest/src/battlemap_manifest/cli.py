@@ -40,7 +40,7 @@ def run(argv: Sequence[str], *, tags_of: library.TagReader = read_tags) -> int:
     args = _parser().parse_args(argv)
     try:
         files, links = library.list_files(args.library)
-        manifests = library.read_manifests(args.library, files, args.manifest)
+        manifests = library.read_manifests(args.library, files, links, args.manifest)
         named = {row.path for manifest in manifests for row in manifest.rows}
         tags = library.read_file_tags(args.library, files, named, tags_of)
     except OSError as exc:

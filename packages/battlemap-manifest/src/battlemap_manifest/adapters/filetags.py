@@ -10,6 +10,16 @@ from xml.parsers.expat import ExpatError
 ATTRIBUTE = b"com.apple.metadata:_kMDItemUserTags"
 ENOATTR = 93  # macOS: the file has no such attribute
 
+# What plistlib lets through for bytes that are not a sound property list.
+UNREADABLE = (
+    plistlib.InvalidFileException,
+    ValueError,
+    TypeError,
+    AttributeError,
+    LookupError,
+    ExpatError,
+)
+
 
 @cache
 def _libc() -> ctypes.CDLL:
@@ -46,7 +56,7 @@ def read_tags(path: Path) -> frozenset[str]:
         return frozenset()
     try:
         tags = plistlib.loads(buffer.raw[:size])
-    except (plistlib.InvalidFileException, ValueError, ExpatError) as exc:
+    except UNREADABLE as exc:
         raise OSError(f"unreadable file tags on {path}: {exc}") from exc
     if not isinstance(tags, list) or not all(isinstance(t, str) for t in tags):
         raise OSError(f"unreadable file tags on {path}: not a list of names")
