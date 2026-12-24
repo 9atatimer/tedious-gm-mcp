@@ -17,3 +17,7 @@ max_batch_size = 3
 timeout_sec = 3600
 
 delete_merged_branches = true
+
+# Every landing needs a code owner's approval (.github/CODEOWNERS), so no PR
+# can rewrite its own gate unreviewed (the adherence skill).
+use_codeowners = true
