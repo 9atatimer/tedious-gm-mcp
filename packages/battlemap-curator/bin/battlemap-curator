@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# battlemap-curator -- classify and de-grid the Reddit battlemaps with local models.
+#
+# Thin launcher: resolves the sibling uv project and execs its
+# `battlemap-curator` console script. Runbook: docs/ops/battlemap-curator.md
+
+set -euo pipefail
+
+# --- Helpers -----------------------------------------------------------------
+
+project_dir() {
+    local script_dir
+    script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+    printf '%s\n' "${script_dir}/.."
+}
+
+# --- Main --------------------------------------------------------------------
+
+main() {
+    if ! command -v uv >/dev/null 2>&1; then
+        echo "battlemap-curator: uv not found on PATH (brew install uv)" >&2
+        exit 127
+    fi
+    exec uv run --quiet --no-dev --project "$(project_dir)" battlemap-curator "$@"
+}
+
+main "$@"
