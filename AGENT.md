@@ -318,10 +318,12 @@ The rig's world `mainland` is the real campaign. Before a live test ends,
 delete exactly the chat messages and documents it created, and tell the
 human which. Deleting is the default. Only when the owner asks to keep
 them, delete nothing: export the chat, the scenes and the backend log
-yourself to `<campaign>/sessions/<date>/` in the campaign tree,
-`$TEDIOUS_CAMPAIGNS_DIR` (outside this repo; commit none of it here). Each
-checkout sets it in its own gitignored `.env` (see `.env.example`); the
-repo's `.envrc` exports it for direnv (`direnv allow` once per checkout).
+yourself to `$TEDIOUS_CAMPAIGNS_DIR/<campaign>/sessions/<date>/`, in the
+campaign tree outside this repo (commit none of it here). Each checkout sets
+the variable in its own gitignored `.env` (see `.env.example`), and the
+repo's `.envrc` exports it through direnv (installed, hooked into the shell,
+and `direnv allow` once per checkout). If `printenv TEDIOUS_CAMPAIGNS_DIR`
+is empty, stop and say so; never guess the path.
 The permission classifier
 refuses a bulk chat deletion run by an agent. Write the deletion as a
 script and hand the owner one `!` line.

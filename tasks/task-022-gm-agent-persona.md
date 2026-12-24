@@ -10,7 +10,7 @@ created: 2026-09-17
 Driving a live table needs a different posture from product work: act inside
 one world, keep players' view in mind, never surprise the table. The
 2026-09-12 session showed the gap. Its friction list lives with the campaign
-material, outside this repo (`campaigns/new-undead/sessions/2026-09-12/
+material, outside this repo (`$TEDIOUS_CAMPAIGNS_DIR/new-undead/sessions/2026-09-12/
 timeline.md`, a sibling checkout -- campaign material is deliberately not
 vendored here): a generated map
 activated itself and yanked every player onto it, tokens were moved from
@@ -41,5 +41,5 @@ repeated.
 ## Open questions
 
 - Does a persona want its own memory of the table (recurring NPCs, house
-  rules), and where does that sit relative to `campaigns/<campaign>/`?
+  rules), and where does that sit relative to `$TEDIOUS_CAMPAIGNS_DIR/<campaign>/`?
 - How much may it do unattended mid-session before checking in?
