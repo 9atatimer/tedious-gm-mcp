@@ -112,7 +112,7 @@ Ask before mutating anything that existed before you arrived.
 **Campaign material lives outside this repo.** Rosters, scene notes, art and
 session logs for a campaign go under `$TEDIOUS_CAMPAIGNS_DIR/<campaign>/` (for
 the `mainland` world: `$TEDIOUS_CAMPAIGNS_DIR/new-undead/`, including
-`players.md`; the repo's `.envrc` sets the variable). Read the
+`players.md`; set in the checkout's `.env`, exported by `.envrc`). Read the
 roster there before acting on a player or character name.
 
 **A character name means the player.** "Move Eden to the Eyrie" means pull
