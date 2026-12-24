@@ -319,10 +319,10 @@ delete exactly the chat messages and documents it created, and tell the
 human which. Deleting is the default. Only when the owner asks to keep
 them, delete nothing: export the chat, the scenes and the backend log
 yourself to `<campaign>/sessions/<date>/` in the campaign tree,
-`$TEDIOUS_CAMPAIGNS_DIR` (outside this repo; commit none of it here). The
-repo's `.envrc` sets it for direnv (`direnv allow` once per checkout); by
-default it is `~/.local/share/tedious-gm-mcp/campaigns`, a link to wherever
-the tree lives on that machine. The permission classifier
+`$TEDIOUS_CAMPAIGNS_DIR` (outside this repo; commit none of it here). Each
+checkout sets it in its own gitignored `.env` (see `.env.example`); the
+repo's `.envrc` exports it for direnv (`direnv allow` once per checkout).
+The permission classifier
 refuses a bulk chat deletion run by an agent. Write the deletion as a
 script and hand the owner one `!` line.
 
