@@ -29,10 +29,10 @@ jobs:
 
     steps:
     - name: Checkout code
-      uses: actions/checkout@v6
+      uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
 
     - name: Setup Node.js
-      uses: actions/setup-node@v6
+      uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
       with:
         node-version: '20.12.2'
 
@@ -132,7 +132,7 @@ jobs:
         fi
 
     - name: Upload Mac DMG as artifact
-      uses: actions/upload-artifact@v6
+      uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
       with:
         name: tedious-gm-mcp-server-dmg-${{ env.PACKAGE_VERSION }}
         path: installer/build/FoundryMCPServer-${{ env.PACKAGE_VERSION }}.dmg
@@ -145,10 +145,10 @@ jobs:
 
     steps:
     - name: Checkout code
-      uses: actions/checkout@v6
+      uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
 
     - name: Setup Node.js
-      uses: actions/setup-node@v6
+      uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
       with:
         node-version: '20.12.2'
 
@@ -174,7 +174,7 @@ jobs:
       run: npm run build --workspace=packages/foundry-module
 
     - name: Download Mac DMG artifact
-      uses: actions/download-artifact@v6
+      uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6.0.0
       with:
         name: tedious-gm-mcp-server-dmg-${{ env.PACKAGE_VERSION }}
         path: installer/build/
@@ -233,7 +233,7 @@ jobs:
         ls -lh tedious-gm-mcp-server-${{ env.PACKAGE_VERSION }}.zip
 
     - name: Create GitHub Release
-      uses: softprops/action-gh-release@v2
+      uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
       with:
         tag_name: ${{ github.ref_name }}
         name: Tedious GM MCP ${{ github.ref_name }}
