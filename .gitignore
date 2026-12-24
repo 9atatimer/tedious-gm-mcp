@@ -126,3 +126,8 @@ VISUAL-CONFIRMATION.md
 
 # World asset backups pulled from the Forge CDN. Large, licensed, never committed.
 /backup-*/
+
+# Python bytecode and tool caches (#133)
+__pycache__/
+*.pyc
+.cache/
