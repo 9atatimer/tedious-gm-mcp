@@ -56,9 +56,10 @@
     "yaml": "^2.8.4"
   },
   "engines": {
-    "node": ">=18.0.0",
+    "node": ">=20.0.0",
     "npm": ">=9.0.0"
   },
+  "packageManager": "npm@11.16.0",
   "author": "tedious",
   "license": "MIT",
   "repository": {

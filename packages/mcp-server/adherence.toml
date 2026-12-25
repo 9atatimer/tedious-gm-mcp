@@ -34,6 +34,7 @@ test = [
     "src/dialog/testing/**",
     "src/dialog/wiring.test.ts",
     "src/message-routes.test.ts",
+    "src/repo-hygiene.test.ts",
 ]
 
 [runtimes]
