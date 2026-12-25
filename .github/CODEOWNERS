@@ -1,2 +1,10 @@
 # Every change needs the owner's review.
 * @9atatimer
+
+# The gate and what judges it: named so that, once the main ruleset requires
+# code-owner review, no PR can rewrite its own judge (the adherence skill).
+.github/CODEOWNERS @9atatimer
+.github/workflows/ @9atatimer
+tedium.toml @9atatimer
+**/adherence.toml @9atatimer
+scripts/adhere-pre-push.sh @9atatimer
