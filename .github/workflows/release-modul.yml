@@ -28,11 +28,11 @@ jobs:
       PACKAGE_TOKEN: ${{ secrets.PACKAGE_TOKEN }}
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
-          node-version: '20'
+          node-version-file: .nvmrc
           cache: npm
 
       - name: Abhaengigkeiten
@@ -76,7 +76,7 @@ jobs:
         # Workflows haengen am selben Tag und schreiben in dasselbe Release -
         # wuerden beide einen Namen setzen, ueberschriebe der spaetere Lauf den
         # frueheren, und welcher das ist, ist Zufall.
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
         with:
           files: |
             module.json
@@ -92,7 +92,7 @@ jobs:
         # Das hat bei den In-Person Tools schon einmal Zeit gekostet, deshalb
         # meldet der naechste Schritt es ausdruecklich.
         if: ${{ env.PACKAGE_TOKEN != '' && !contains(github.ref_name, 'beta') }}
-        uses: cs96and/FoundryVTT-release-package@v1
+        uses: cs96and/FoundryVTT-release-package@e27cef796b4dd34493c1bc29e00fc772b89715d6 # v1.0.3
         with:
           package-token: ${{ secrets.PACKAGE_TOKEN }}
           manifest-url: ${{ github.server_url }}/${{ github.repository }}/releases/download/${{ github.ref_name }}/module.json
