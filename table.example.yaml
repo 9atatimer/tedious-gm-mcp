@@ -17,7 +17,7 @@ foundry:
 
 backend:
   # A checkout of this repository with `npm run build:release` done.
-  checkout: ~/workplace/gamestuff/tedious-gm-mcp
+  checkout: /path/to/tedious-gm-mcp
   env:
     LOG_LEVEL: info
     FOUNDRY_MCP_IDLE_SHUTDOWN_MS: 172800000
