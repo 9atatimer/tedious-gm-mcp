@@ -16,7 +16,7 @@ Writes three files next to --out:
 Usage (needs Pillow + SciPy; the ComfyUI venv has both):
 
   ~/workplace/OSS/comfyui/.venv/bin/python3 scripts/map-layers-to-controls.py \
-      --src ~/gamestuff/campaigns/_inbox/map.jpg --out /tmp/controls
+      --src "$TEDIOUS_CAMPAIGNS_DIR/_inbox/map.jpg" --out /tmp/controls
 
 Then render with scripts/battlemap-render.mjs against
 workflows/battlemap/07-controlnet-region-map.api.json, after copying the

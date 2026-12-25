@@ -110,9 +110,11 @@ Ask before mutating anything that existed before you arrived.
 ## Running a live table
 
 **Campaign material lives outside this repo.** Rosters, scene notes, art and
-session logs for a campaign go under `../campaigns/<campaign>/` (for the
-`mainland` world: `../campaigns/new-undead/`, including `players.md`). Read the
-roster there before acting on a player or character name.
+session logs for a campaign go under `$TEDIOUS_CAMPAIGNS_DIR/<campaign>/` (for
+the `mainland` world: `$TEDIOUS_CAMPAIGNS_DIR/new-undead/`, including
+`players.md`; set in the checkout's `.env`, exported by `.envrc`; if it is
+empty, stop and say so). Read the roster there before acting on a player or
+character name.
 
 **A character name means the player.** "Move Eden to the Eyrie" means pull
 Eden's _player_ to that scene (`game.socket.emit('pullToScene', sceneId,
@@ -153,8 +155,8 @@ rolls again. Give the reason, in the fiction or out of character.
 **NPC dialog at the table:**
 
 - Read outcomes in `$TMPDIR/foundry-mcp-server/mcp-server.log`. Until #103
-  is fixed, the GM's notices stop showing new entries. `Dialog line
-  handled` gives `outcome`: `reply`; `deflection` (the reply check replaced
+  is fixed, the GM's notices stop showing new entries.
+  `Dialog line handled` gives `outcome`: `reply`; `deflection` (the reply check replaced
   the reply, or the model gave none usable); or `none` (nobody addressed,
   or the NPC is silenced or taken back). A line whose handling threw logs
   `Dialog line failed`. `Dialog roll handled` gives `tiers`: `null` for a

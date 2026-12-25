@@ -103,6 +103,8 @@ The project's idea is the AI GM concept (`docs/concepts/ai-gm/`). NPC dialog is 
 - **task-053** -- make `mainland` self-contained before the Forge subscription ends.
 - **The table tool's shell tests** (Issue#81) -- its fail-closed paths are proven only by hand.
 - **task-050** -- strike Windows from the user docs and the installer tree.
+- **Fleet repo config** (Issue#135) -- the first step is PR#136. Then the CI secret scanners in `gate`, the code-owner requirement in the tds-internal ruleset, and the fleet hooks package once Nine-At-A-Time-Media/template-tools#1284 gives it room for this repo's own hooks and the packages secret exists.
+- **Battlemap split** (`docs/concepts/battlemap-split/`, lab in `lab/battlemap-split/PLAN.md`) -- erasing works off the shelf (LaMa); telling staging from surface and features is the open problem. Next: artist test maps from the fetched Dungeondraft packs (two pack-ID remaps are needed), then a frozen-DINOv2 staging-finder scored on the E10 harness.
 - NPC dialog's own follow-ups wait until it proves itself (owner, 2026-11-29): task-048 (Issue#61), task-047 (Issue#60) and the test gaps (Issue#54).
 - Then the bridge's own debts: the first-socket trust (Issue#53).
 
